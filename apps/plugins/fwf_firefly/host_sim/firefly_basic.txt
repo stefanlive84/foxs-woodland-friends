@@ -1,0 +1,20 @@
+S 20 01_title
+K 30 DOWN
+K 50 UP
+K 70 OK
+S 150 02_play
+K 160 LEFT 100
+K 200 UP
+K 230 UP
+K 300 RIGHT 150
+K 330 UP
+S 600 03_play2
+K 620 OK
+S 640 04_pause
+K 650 DOWN
+K 660 OK
+S 680 05_help
+K 690 OK
+K 700 OK
+S 800 06_resumed
+S 9000 07_gameover

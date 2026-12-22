@@ -1,0 +1,3 @@
+K 30 OK
+S 640 06_levelclear
+S 1500 07_level2

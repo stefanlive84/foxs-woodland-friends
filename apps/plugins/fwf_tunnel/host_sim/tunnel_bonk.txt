@@ -1,0 +1,13 @@
+K 30 OK
+K 190 LEFT 30
+K 230 DOWN 145
+K 360 LEFT 30
+K 396 RIGHT 30
+K 440 DOWN 190
+K 640 LEFT 60
+K 760 UP 40
+S 560 f1_stunned
+S 770 f2_approach
+S 800 f3_bonk
+S 830 f4_zzz
+S 1100 f5_after
