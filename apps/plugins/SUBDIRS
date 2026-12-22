@@ -141,6 +141,12 @@ terrario
 #if CONFIG_RTC /* its clock */
 gotchi
 #endif
+#if defined(YP3_SL6801) /* Fox's Woodland Friends arcade mini-games */
+fwf_burrow
+fwf_breaker
+fwf_tumble
+fwf_studio
+#endif
 ebt
 rumblo
 #if LCD_HEIGHT >= 160
