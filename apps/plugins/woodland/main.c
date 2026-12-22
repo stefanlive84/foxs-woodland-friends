@@ -1110,10 +1110,7 @@ static void pets_screen(void)
                 gfx_text_c(cx + 14, cy + 15, "+", col_grey);
                 continue;
             }
-            char nm[5];
-            rb->strlcpy(nm, p->name, sizeof(nm));
-            gfx_pet(cx + 4, cy + 2, 21, &p->look, FACE_HAPPY, pet_stage_of(p->age_min) == ST_EGG);
-            gfx_text_c(cx + 14, cy + 24, nm, col_brown);
+            gfx_pet(cx + 2, cy + 3, 25, &p->look, FACE_HAPPY, pet_stage_of(p->age_min) == ST_EGG);
             if (i == sv.active)
                 gfx_rrect(cx + 5, cy + 34, 19, 3, 1, col_orange);
         }
