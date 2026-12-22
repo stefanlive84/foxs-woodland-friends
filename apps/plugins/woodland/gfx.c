@@ -2,7 +2,7 @@
 #include "woodland.h"
 
 fb_data col_orange, col_cream, col_brown, col_green, col_navy, col_pink, col_shadow,
-        col_sky, col_white, col_grey;
+        col_sky, col_white, col_grey, col_sel;
 int font_h = 8;
 
 static fb_data *fbp;
@@ -29,7 +29,7 @@ void gfx_init(void)
     col_orange = gfx_rgb(0xee8a3c); col_cream = gfx_rgb(0xfff4e4); col_brown = gfx_rgb(0x5c2c1e);
     col_green = gfx_rgb(0x3c9650);  col_navy = gfx_rgb(0x2c3268);  col_pink = gfx_rgb(0xf4a9b8);
     col_shadow = gfx_rgb(0xc9a890); col_sky = gfx_rgb(0xbfdcf0);  col_white = gfx_rgb(0xffffff);
-    col_grey = gfx_rgb(0x9a8a80);
+    col_grey = gfx_rgb(0x9a8a80); col_sel = gfx_rgb(0xfbc78a);
     for (int i = 0; i < 16; i++) {
         item_pal[i] = gfx_rgb(wg_item_pal[i]);
         logo_pal[i] = gfx_rgb(wg_logo_pal[i]);
@@ -50,8 +50,6 @@ void gfx_rect(int x, int y, int w, int h, fb_data c)
             p[i] = c;
     }
 }
-
-void gfx_clear(fb_data c) { gfx_rect(0, 0, WG_W, WG_H, c); }
 
 /* filled rectangle with the corners cut round (r = 1..3) */
 void gfx_rrect(int x, int y, int w, int h, int r, fb_data c)
@@ -84,12 +82,6 @@ void gfx_text(int x, int y, const char *s, fb_data c)
 {
     rb->lcd_set_foreground(c);
     rb->lcd_putsxy(x, y, s);
-}
-
-void gfx_text_sh(int x, int y, const char *s, fb_data c, fb_data sh)
-{
-    gfx_text(x + 1, y + 1, s, sh);
-    gfx_text(x, y, s, c);
 }
 
 void gfx_text_c(int cx, int y, const char *s, fb_data c)
@@ -130,24 +122,96 @@ static void layer(const struct wg_img *im, const fb_data *pal, int ax, int ay)
         }
 }
 
-void gfx_pet(int x, int y, int size, int sp, int var, int outfit, int acc, int face, bool egg)
+static uint32_t mulc(uint32_t c, int f)           /* f in 1/256 */
+{
+    return ((((c >> 16) & 255) * f >> 8) << 16) | ((((c >> 8) & 255) * f >> 8) << 8) | ((c & 255) * f >> 8);
+}
+
+static uint32_t mixc32(uint32_t a, uint32_t b, int t)   /* t in 1/256 */
+{
+    uint32_t r = 0;
+    for (int sh = 16; sh >= 0; sh -= 8)
+        r |= (((((a >> sh) & 255) * (256 - t)) + (((b >> sh) & 255) * t)) >> 8) << sh;
+    return r;
+}
+
+/* the 16-colour palette of a pet: species colours + eye colour */
+static void make_pal(fb_data *p, const struct look *l)
+{
+    const uint32_t *q = wg_pal4[l->species][l->variant];
+    uint32_t m = q[0], eye = wg_eye[l->eye];
+    p[0] = 0;
+    p[1] = gfx_rgb(mixc32(mulc(m, 128), 0x6a3e30, 90));
+    p[2] = gfx_rgb(m);
+    p[3] = gfx_rgb(mulc(m, 205));
+    p[4] = gfx_rgb(q[1]);
+    p[5] = gfx_rgb(mulc(eye, 205));
+    p[6] = gfx_rgb(q[2]);
+    p[7] = gfx_rgb(q[3]);
+    p[8] = gfx_rgb(0xffffff);
+    p[9] = gfx_rgb(mulc(eye, 82));
+    p[10] = gfx_rgb(mixc32(eye, 0xffffff, 115));
+    p[11] = gfx_rgb(mixc32(m, q[3], 140));
+    for (int i = 12; i < 16; i++)
+        p[i] = p[2];
+}
+
+/* markings: recolour pieces of the main body colour (0 none, 1 spots, 2 stripes, 3 patch) */
+static void marks(int kind, fb_data main_c, fb_data mark_c)
+{
+    static const int8_t spot[][2] = { {9, 6}, {21, 5}, {15, 4}, {6, 13}, {25, 12}, {12, 25}, {19, 26}, {3, 20}, {28, 21} };
+    if (!kind)
+        return;
+    for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 32; x++) {
+            if (pet32[y * 32 + x] != main_c)
+                continue;
+            bool on = false;
+            if (kind == 1) {
+                for (unsigned k = 0; k < sizeof(spot) / 2; k++)
+                    if (x >= spot[k][0] && x < spot[k][0] + 2 && y >= spot[k][1] && y < spot[k][1] + 2)
+                        on = true;
+            } else if (kind == 2) {
+                on = (y < 10 && (x == 13 || x == 16 || x == 19)) || (y >= 23 && (y % 4) == 0)
+                     || (x > 23 && y > 14 && ((x + y) % 4) == 0);
+            } else {
+                int dx = x - 22, dy = y - 14;
+                on = dx * dx + dy * dy <= 30;
+            }
+            if (on)
+                pet32[y * 32 + x] = mark_c;
+        }
+}
+
+void gfx_swatch(int x, int y, int sp, int var)
+{
+    gfx_rrect(x, y, 10, 10, 2, col_brown);
+    gfx_rrect(x + 1, y + 1, 8, 8, 1, gfx_rgb(wg_pal4[sp][var][0]));
+    gfx_rect(x + 2, y + 6, 6, 2, gfx_rgb(wg_pal4[sp][var][1]));
+}
+
+void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg)
 {
     fb_data pal[16];
-    for (int i = 0; i < 16; i++)
-        pal[i] = gfx_rgb(wg_pet_pal[sp][var][i]);
+    int sp = l->species;
+    make_pal(pal, l);
     rb->memset(pet32, 0, sizeof(pet32));
     if (egg) {
         layer(&wg_egg, pal, 0, 0);
     } else {
-        layer(&wg_body[sp], pal, 0, 0);
-        if (outfit > 0)
-            layer(&wg_outfit[outfit - 1], item_pal, wg_outfit_at[sp][outfit - 1][0],
-                  wg_outfit_at[sp][outfit - 1][1]);
-        layer(&wg_face[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
-        if (wg_face_mouth[sp])
-            layer(&wg_mouth[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
-        if (acc > 0)
-            layer(&wg_acc[acc - 1], item_pal, wg_acc_at[sp][acc - 1][0], wg_acc_at[sp][acc - 1][1]);
+        layer(&wg_body[sp][l->style & 1], pal, 0, 0);
+        marks(l->mark, pal[2], pal[11]);
+        static const uint8_t order[N_SLOTS] = { SL_OUTFIT, SL_NECK, SL_FACE, SL_HEAD, SL_HELD };
+        for (int k = 0; k < N_SLOTS; k++) {
+            if (order[k] == SL_FACE) {
+                layer(&wg_face[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
+                if (wg_face_mouth[sp])
+                    layer(&wg_mouth[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
+            }
+            int w = l->worn[order[k]];
+            if (w)
+                layer(&wg_item[w - 1], item_pal, wg_item_at[sp][w - 1][0], wg_item_at[sp][w - 1][1]);
+        }
     }
     for (int dy = 0; dy < size; dy++) {
         int Y = y + dy;

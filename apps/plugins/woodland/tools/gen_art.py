@@ -53,57 +53,174 @@ class Cv:
             for x in range(0, s.w, 2): out.append((row[x] << 4) | row[x + 1])
         return out
 
-# ---------------------------------------------------------------- pets (chibi: head ~60% of the body)
+
+# ---------------------------------------------------------------- species (chibi: head ~60% of the body)
 # Pet palette (16): 1 soft outline, 2 main, 3 shade, 4 light, 5 iris dark, 6 accent (nose/blush/inner ear),
-# 7 secondary (socks/spines/tail tip), 8 white highlight, 9 pupil, 10 iris light
-def fox():
+# 7 secondary (socks/spines/tail tip), 8 white highlight, 9 pupil, 10 iris light, 11 marking colour.
+# Every builder returns (canvas, face_anchor_xy, has_mouth, geometry) for style 0 or 1.
+def G(head_top, chin, eye_cy, body_top): return dict(head_top=head_top, chin=chin, eye_cy=eye_cy, body_top=body_top)
+
+def fox(st):
     c = Cv(32, 32)
-    c.ell(25, 24, 4.2, 5.8, 2); c.ell(25.5, 20.5, 3.2, 3, 4)          # tail + pale tip
-    c.ell(16, 26, 6.5, 4.6, 2); c.ell(16, 27, 4, 3.2, 4)              # small body, belly
-    c.ell(11.5, 30, 2.6, 1.6, 7); c.ell(20.5, 30, 2.6, 1.6, 7)        # socks
+    if st == 0: c.ell(25, 24, 4.2, 5.8, 2); c.ell(25.5, 20.5, 3.2, 3, 4)     # long tail, pale tip
+    else: c.ell(24.5, 27, 3.6, 3.6, 4)                                        # short fluffy tail
+    c.ell(16, 26, 6.5, 4.6, 2); c.ell(16, 27, 4, 3.2, 4)
+    c.ell(11.5, 30, 2.6, 1.6, 7); c.ell(20.5, 30, 2.6, 1.6, 7)
     c.tri((4, 12), (5.5, 0), (14, 5.5), 2); c.tri((28, 12), (26.5, 0), (18, 5.5), 2)
     c.tri((7, 9), (7.4, 3.2), (11.5, 6.4), 6); c.tri((25, 9), (24.6, 3.2), (20.5, 6.4), 6)
-    c.ell(16, 13.5, 12.2, 10, 2)                                      # big head
-    c.tri((2.5, 17), (8, 17.5), (6, 22.5), 4); c.tri((29.5, 17), (24, 17.5), (26, 22.5), 4)   # cheek fluff
-    c.ell(16, 20.6, 7.5, 3.4, 4)                                      # pale muzzle
+    c.ell(16, 13.5, 12.2, 10, 2)
+    c.tri((2.5, 17), (8, 17.5), (6, 22.5), 4); c.tri((29.5, 17), (24, 17.5), (26, 22.5), 4)
+    c.ell(16, 20.6, 7.5, 3.4, 4)
     c.shade(2, 3); c.rect(15, 19, 16, 19, 6)
-    c.outline(); return c, (4, 12, 24, 12), True
+    c.outline(); return c, (4, 12), True, G(3, 23, 15, 23)
 
-def hedgehog():
+def hedgehog(st):
     c = Cv(32, 32)
     c.ell(16, 16, 12.2, 11.5, 7)
     for i in range(17):
         a = math.radians(-205 + i * 14.5)
         bx, by = 16 + 11 * math.cos(a), 16 + 10.5 * math.sin(a)
         tx, ty = 16 + 14.3 * math.cos(a), 16 + 13.8 * math.sin(a)
-        n = (-math.sin(a) * 1.8, math.cos(a) * 1.8)
-        c.tri((bx - n[0], by - n[1]), (bx + n[0], by + n[1]), (tx, ty), 7)
+        if st == 0:
+            n = (-math.sin(a) * 1.8, math.cos(a) * 1.8)
+            c.tri((bx - n[0], by - n[1]), (bx + n[0], by + n[1]), (tx, ty), 7)
+        else:
+            c.ell((bx + tx) / 2, (by + ty) / 2, 2.4, 2.4, 7)
     for y in range(32):
         for x in range(32):
             if c.get(x, y) == 7 and (x + 2 * y) % 5 == 0: c.put(x, y, 3)
     c.ell(16, 27, 6.8, 4, 2); c.ell(16, 27.5, 4, 3, 4)
     c.ell(11.5, 30.5, 2.6, 1.4, 6); c.ell(20.5, 30.5, 2.6, 1.4, 6)
     c.ell(7.5, 8.8, 2.8, 2.8, 2); c.ell(24.5, 8.8, 2.8, 2.8, 2); c.ell(7.5, 9.2, 1.5, 1.5, 6); c.ell(24.5, 9.2, 1.5, 1.5, 6)
-    c.ell(16, 15.5, 11, 9.5, 4)                                        # pale face
-    c.ell(16, 22, 4.5, 3, 2)
+    c.ell(16, 15.5, 11, 9.5, 4)
     c.ell(16, 22, 4.5, 3, 4); c.rect(15, 19, 16, 19, 1)
-    c.shade(2, 3); c.outline(); return c, (4, 13, 24, 12), True
+    c.shade(2, 3); c.outline(); return c, (4, 13), True, G(6, 24, 16, 24)
 
-def owl():
+def owl(st):
     c = Cv(32, 32)
     c.ell(16, 16, 13, 12.4, 2)
     c.ell(16, 25, 9.5, 5.8, 2)
-    c.tri((4, 10), (4.5, 0.5), (12, 4.5), 2); c.tri((28, 10), (27.5, 0.5), (20, 4.5), 2)
-    c.tri((6.5, 7.5), (6.8, 3), (10, 5), 7); c.tri((25.5, 7.5), (25.2, 3), (22, 5), 7)
-    c.ell(16, 26, 6, 4.2, 4)                                          # chest
+    if st == 0:
+        c.tri((4, 10), (4.5, 0.5), (12, 4.5), 2); c.tri((28, 10), (27.5, 0.5), (20, 4.5), 2)
+        c.tri((6.5, 7.5), (6.8, 3), (10, 5), 7); c.tri((25.5, 7.5), (25.2, 3), (22, 5), 7)
+    c.ell(16, 26, 6, 4.2, 4)
     for k in (-1, 0, 1):
         c.put(16 + k * 3 - 1, 25, 3); c.put(16 + k * 3, 26, 3); c.put(16 + k * 3 + 1, 25, 3)
-    c.ell(3.8, 23, 2.6, 5, 3); c.ell(28.2, 23, 2.6, 5, 3)             # wing tips
-    c.ell(10, 16, 6.4, 7, 3); c.ell(22, 16, 6.4, 7, 3)                # eye discs
+    c.ell(3.8, 23, 2.6, 5, 3); c.ell(28.2, 23, 2.6, 5, 3)
+    c.ell(10, 16, 6.4, 7, 3); c.ell(22, 16, 6.4, 7, 3)
     c.ell(10, 16, 5.6, 6.2, 4); c.ell(22, 16, 5.6, 6.2, 4)
     c.tri((14.4, 19.2), (17.6, 19.2), (16, 22.8), 6)
     c.ell(12, 30.4, 2.6, 1.2, 6); c.ell(20, 30.4, 2.6, 1.2, 6)
-    c.shade(2, 3); c.outline(); return c, (4, 12, 24, 12), False
+    c.shade(2, 3); c.outline(); return c, (4, 12), False, G(4, 22, 15, 22)
+
+def rabbit(st):
+    c = Cv(32, 32)
+    c.ell(16, 27, 6.2, 4.2, 2); c.ell(16, 27.5, 3.8, 3, 4); c.ell(24.5, 28, 2.6, 2.6, 4)   # body, belly, puff tail
+    c.ell(11.5, 30.4, 2.8, 1.5, 4); c.ell(20.5, 30.4, 2.8, 1.5, 4)
+    if st == 0:                                                                            # ears up
+        c.ell(9.5, 6, 3.3, 7, 2); c.ell(22.5, 6, 3.3, 7, 2); c.ell(9.5, 6.5, 1.5, 5, 6); c.ell(22.5, 6.5, 1.5, 5, 6)
+    else:                                                                                  # lop ears
+        c.ell(4.5, 15, 3.2, 7, 2); c.ell(27.5, 15, 3.2, 7, 2); c.ell(4.5, 15.5, 1.4, 5, 6); c.ell(27.5, 15.5, 1.4, 5, 6)
+    c.ell(16, 15, 11.8, 9.6, 2)
+    c.ell(16, 21.5, 6, 3.2, 4)
+    c.shade(2, 3); c.rect(15, 20, 16, 20, 6)
+    c.outline(); return c, (4, 13), True, G(6, 24, 16.5, 24)
+
+def deer(st):
+    c = Cv(32, 32)
+    c.ell(16, 27, 6.2, 4.2, 2); c.ell(16, 27.6, 3.8, 3, 4); c.ell(24, 26, 2, 2.4, 4)
+    c.ell(11.5, 30.4, 2.6, 1.5, 7); c.ell(20.5, 30.4, 2.6, 1.5, 7)
+    c.ell(4.5, 9.5, 4.8, 2.4, 2); c.ell(27.5, 9.5, 4.8, 2.4, 2); c.ell(5, 9.6, 3, 1.2, 6); c.ell(27, 9.6, 3, 1.2, 6)
+    if st == 0:
+        for sx in (-1, 1):
+            x0 = 16 + sx * 7
+            c.rect(int(x0 - 1 + (0 if sx > 0 else 0)), 2, int(x0), 8, 7)
+            c.rect(int(x0 + sx * 3 - (1 if sx < 0 else 0)), 1, int(x0 + sx * 3 + (0 if sx < 0 else 1)), 4, 7)
+            c.put(int(x0 + sx * 2), 4, 7); c.put(int(x0 + sx * 2), 5, 7)
+    c.ell(16, 14.5, 11.6, 9.8, 2)
+    c.ell(16, 21.5, 6.5, 3.3, 4)
+    for (x, y) in ((8, 7), (11, 5), (21, 5), (24, 7), (16, 4)):     # fawn dots
+        c.put(x, y, 4)
+    c.shade(2, 3); c.rect(15, 20, 16, 20, 1)
+    c.outline(); return c, (4, 13), True, G(5, 24, 16.5, 24)
+
+def squirrel(st):
+    c = Cv(32, 32)
+    if st == 0:
+        c.ell(25.5, 18, 5.2, 11, 2); c.ell(25.5, 12, 4.2, 5, 4)          # big tail up
+    else:
+        c.ell(24, 26, 6.6, 4.4, 2); c.ell(28, 21, 3.4, 4, 2); c.ell(28.4, 19.5, 2.4, 2.6, 4)   # curled tail
+    c.ell(16, 26.6, 6.2, 4.4, 2); c.ell(16, 27.2, 3.8, 3.2, 4)
+    c.ell(11.5, 30.4, 2.8, 1.5, 7); c.ell(20.5, 30.4, 2.8, 1.5, 7)
+    c.tri((6, 8), (6.5, 1), (12, 5.5), 2); c.tri((26, 8), (25.5, 1), (20, 5.5), 2)
+    c.tri((7.5, 6.5), (7.5, 3), (10.5, 5), 7); c.tri((24.5, 6.5), (24.5, 3), (21.5, 5), 7)
+    c.ell(16, 14, 11.6, 9.6, 2)
+    c.ell(16, 20.8, 6.8, 3.4, 4)
+    c.shade(2, 3); c.rect(15, 19, 16, 19, 1); c.rect(15, 21, 16, 21, 4)
+    c.outline(); return c, (4, 12), True, G(4, 23, 15.5, 23)
+
+def badger(st):
+    c = Cv(32, 32)
+    c.ell(16, 27, 6.8, 4.4, 2); c.ell(16, 27.4, 4, 3, 4)
+    c.ell(11.5, 30.4, 2.8, 1.5, 7); c.ell(20.5, 30.4, 2.8, 1.5, 7)
+    if st == 0: c.ell(5.5, 7, 3.4, 3.4, 2); c.ell(26.5, 7, 3.4, 3.4, 2); c.ell(5.5, 7.4, 1.8, 1.8, 6); c.ell(26.5, 7.4, 1.8, 1.8, 6)
+    else: c.tri((4, 10), (5, 1.5), (11, 6), 2); c.tri((28, 10), (27, 1.5), (21, 6), 2)
+    c.ell(16, 14, 12.2, 9.6, 2)
+    c.ell(16, 15, 3.8, 9.4, 4)                                      # white blaze
+    c.ell(7.4, 14, 3, 7.6, 7); c.ell(24.6, 14, 3, 7.6, 7)           # dark eye stripes
+    c.ell(16, 21, 7, 3.3, 4)
+    c.shade(2, 3); c.rect(15, 19, 16, 19, 1)
+    c.outline(); return c, (4, 12), True, G(4, 23, 15.5, 23)
+
+def frog(st):
+    c = Cv(32, 32)
+    c.ell(16, 27, 7, 4.4, 2); c.ell(16, 27.6, 4.6, 3.2, 4)
+    c.ell(8.5, 29.8, 4.2, 1.8, 2); c.ell(23.5, 29.8, 4.2, 1.8, 2)
+    if st == 0:
+        c.ell(7.5, 7, 4.6, 4.2, 2); c.ell(24.5, 7, 4.6, 4.2, 2); c.ell(7.5, 7.6, 2.6, 2.4, 4); c.ell(24.5, 7.6, 2.6, 2.4, 4)
+    c.ell(16, 15, 13.4, 8.6, 2)
+    c.ell(16, 20.4, 9, 3.4, 4)
+    c.rect(11, 20, 20, 20, 6)
+    c.shade(2, 3); c.outline(); return c, (4, 12), True, G(7 if st == 0 else 6, 23, 15.5, 23)
+
+def bear(st):
+    c = Cv(32, 32)
+    c.ell(16, 27, 7, 4.6, 2); c.ell(16, 27.4, 4.2, 3.2, 4)
+    c.ell(11, 30.4, 3, 1.5, 7); c.ell(21, 30.4, 3, 1.5, 7)
+    r = 4 if st == 0 else 2.8
+    c.ell(6.5, 6.5, r, r, 2); c.ell(25.5, 6.5, r, r, 2); c.ell(6.5, 6.7, r - 1.4, r - 1.4, 6); c.ell(25.5, 6.7, r - 1.4, r - 1.4, 6)
+    c.ell(16, 14, 12.2, 10, 2)
+    c.ell(16, 20.6, 6.4, 3.8, 4)
+    c.shade(2, 3); c.rect(15, 18, 16, 18, 1)
+    c.outline(); return c, (4, 12), True, G(4, 24, 15.5, 24)
+
+def mouse(st):
+    c = Cv(32, 32)
+    pts = [(21, 29), (26, 29.5), (29.5, 26), (29.5, 21), (27.5, 18)]       # thin curly tail
+    for a, b in zip(pts, pts[1:]):
+        for t in range(0, 11):
+            x, y = a[0] + (b[0] - a[0]) * t / 10, a[1] + (b[1] - a[1]) * t / 10
+            c.ell(x, y, 1.1, 1.1, 6)
+    c.ell(16, 27, 6, 4.2, 2); c.ell(16, 27.6, 3.6, 3, 4)
+    c.ell(11.5, 30.4, 2.6, 1.4, 6); c.ell(20.5, 30.4, 2.6, 1.4, 6)
+    r = 5.6 if st == 0 else 4
+    c.ell(6.2, 7.5, r, r, 2); c.ell(25.8, 7.5, r, r, 2); c.ell(6.2, 7.8, r - 1.8, r - 1.8, 6); c.ell(25.8, 7.8, r - 1.8, r - 1.8, 6)
+    c.ell(16, 15, 11.4, 9.4, 2)
+    c.ell(16, 21.4, 5.4, 3, 4)
+    c.shade(2, 3); c.rect(15, 20, 16, 20, 6)
+    c.outline(); return c, (4, 13), True, G(6, 24, 16.5, 24)
+
+SPECIES = [("fox", fox, "Fox", "Bold and curious", "Tail", ("Long", "Fluffy")),
+           ("hedgehog", hedgehog, "Hedgehog", "Shy and sweet", "Spines", ("Spiky", "Fluffy")),
+           ("owl", owl, "Owl", "Wise night owl", "Ears", ("Tufts", "Round")),
+           ("rabbit", rabbit, "Rabbit", "Quick and cuddly", "Ears", ("Up", "Lop")),
+           ("deer", deer, "Deer", "Gentle and graceful", "Head", ("Antlers", "Fawn")),
+           ("squirrel", squirrel, "Squirrel", "Busy acorn hoarder", "Tail", ("Big", "Curl")),
+           ("badger", badger, "Badger", "Calm and clever", "Ears", ("Round", "Pointy")),
+           ("frog", frog, "Frog", "Splashy and cheerful", "Head", ("Bumps", "Smooth")),
+           ("bear", bear, "Bear cub", "Sleepy and sweet", "Ears", ("Round", "Small")),
+           ("mouse", mouse, "Mouse", "Tiny and brave", "Ears", ("Big", "Small"))]
+
 
 def egg():
     c = Cv(32, 32)
@@ -112,6 +229,7 @@ def egg():
         c.ell(x, y, r, r, col)
     c.ell(11, 9, 1.4, 2.4, 8)
     c.shade(2, 3); c.outline(); return c
+
 
 def eye(c, x, y, half=False):
     rows = ["1111", "5885", "5995", "5995", "AAAA", "0AA0"]
@@ -150,36 +268,46 @@ def face(kind):
     for (x, y) in m: mouth.put(x, y, 1)
     return c, mouth
 
-# ---------------------------------------------------------------- palettes
-SOFT = rgb("#5a3a2c")
-def pal(main, light, accent, second, iris):
+
+# ---------------------------------------------------------------- palettes: main, light, accent, second
+CREAM = rgb("#fff4e4")
+def P(main, light=None, accent="#f4a3a0", second=None):
     m = rgb(main)
-    return [(0, 0, 0), mix(mul(m, .5), rgb("#6a3e30"), .35), m, mul(m, .8), rgb(light), mul(rgb(iris), .8),
-            rgb(accent), rgb(second), rgb("#ffffff"), mul(rgb(iris), .32), mix(rgb(iris), rgb("#ffffff"), .45),
-            (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)]
-PETS = {
- "fox": [pal("#f0a060", "#fff1dc", "#f7a8a0", "#8a5236", "#3f9a86"),
-         pal("#b9cbe0", "#f7fbff", "#f4b3c6", "#6a7a96", "#5a86d0"),
-         pal("#c7765a", "#f8dfc8", "#f09a8c", "#5e3428", "#9a6a3a"),
-         pal("#f0cc60", "#fff8d8", "#f6aa86", "#9a6a30", "#7a5ac8")],
- "hedgehog": [pal("#e2c29a", "#fbefdc", "#f4a9a0", "#8a6240", "#4a8a60"),
-              pal("#d4cec6", "#f7f3ee", "#f2b0bc", "#6e6a76", "#5a7ac8"),
-              pal("#e8a678", "#fbe3cc", "#f4a096", "#9a4e38", "#8a5a30"),
-              pal("#d2b0c8", "#f9ecf4", "#f4a3b6", "#7a5472", "#c05a8a")],
- "owl": [pal("#b98a60", "#f6e6cc", "#f2a850", "#6a4630", "#3a8aa8"),
-         pal("#a6aeb8", "#f4f6f8", "#eab25a", "#566070", "#6a6ad0"),
-         pal("#efdfba", "#fffbf2", "#f0983e", "#a07c58", "#c0803a"),
-         pal("#cf7a52", "#f9dfc0", "#f6c04c", "#703a28", "#4a9a5a")],
+    return (m, rgb(light) if light else mix(m, CREAM, .8), rgb(accent), rgb(second) if second else mul(m, .55))
+PALS = {
+ "fox": [P("#f0a060", "#fff1dc", "#f7a8a0", "#8a5236"), P("#b9cbe0", "#f7fbff", "#f4b3c6", "#6a7a96"),
+         P("#c7765a", "#f8dfc8", "#f09a8c", "#5e3428"), P("#f0cc60", "#fff8d8", "#f6aa86", "#9a6a30"),
+         P("#e8794a"), P("#d9d4cc"), P("#8a8f9a", None, "#f4a9b8"), P("#f4a8b8", None, "#f48aa0")],
+ "hedgehog": [P("#e2c29a", "#fbefdc", "#f4a9a0", "#8a6240"), P("#d4cec6", "#f7f3ee", "#f2b0bc", "#6e6a76"),
+              P("#e8a678", "#fbe3cc", "#f4a096", "#9a4e38"), P("#d2b0c8", "#f9ecf4", "#f4a3b6", "#7a5472"),
+              P("#c9b08a"), P("#a8c0a0"), P("#b8d0e0"), P("#e8cc7a")],
+ "owl": [P("#b98a60", "#f6e6cc", "#f2a850", "#6a4630"), P("#a6aeb8", "#f4f6f8", "#eab25a", "#566070"),
+         P("#efdfba", "#fffbf2", "#f0983e", "#a07c58"), P("#cf7a52", "#f9dfc0", "#f6c04c", "#703a28"),
+         P("#8a7aa8", None, "#f0b060"), P("#6a9a8a", None, "#f0b060"), P("#e8c0c8", None, "#f09a50"), P("#4a5068", None, "#f0b848")],
+ "rabbit": [P("#f4efe8", "#ffffff", "#f6aab8", "#b8aaa0"), P("#c9b8a0"), P("#e8c8a8"), P("#8a8a94", None, "#f4a9b8"),
+            P("#f6c8d4"), P("#b89070"), P("#d0d8e8"), P("#7a6a5a")],
+ "deer": [P("#c98a5a", "#fbeed8", "#f4a090", "#7a4a2a"), P("#a8744a"), P("#e0b080"), P("#8a6a50"),
+          P("#d8c0a0"), P("#b87a68"), P("#9aa08a"), P("#e8d4b8")],
+ "squirrel": [P("#d9803c", "#fdeccd", "#f4a090", "#8a4a20"), P("#a8744a"), P("#8a8f9a"), P("#e0a060"),
+              P("#c85a38"), P("#b8a088"), P("#e8c890"), P("#6a5040")],
+ "badger": [P("#8a8f9a", "#fafafa", "#f4a9b8", "#3a3a44"), P("#a8946e", "#faf3e4", "#f4a9a0", "#4a3a2a"),
+            P("#6a7890", "#f4f6fa", "#f4a9b8", "#2e3648"), P("#b8a89a", "#fffaf2", "#f4a9a0", "#5a4a42"),
+            P("#8a7a6a"), P("#9a8aa8"), P("#7a9a88"), P("#c8c0b8")],
+ "frog": [P("#7cc56a", "#f4f8d8", "#f49ab0", "#3c7a4a"), P("#5ab8a0"), P("#a8d86a"), P("#4a9a6a"),
+          P("#98c8e0"), P("#d8c860"), P("#c88aa8"), P("#7a9a58")],
+ "bear": [P("#a8744a", "#f1d9b8", "#f4a090", "#5a3a22"), P("#e8e0d4", "#fffaf2", "#f4a9b8", "#9a8a7a"),
+          P("#6a5a52", "#e8d8c8", "#f4a090", "#3a2e2a"), P("#d9a860"), P("#c89a8a"), P("#8a8aa0"), P("#e0c8a8"), P("#b8704a")],
+ "mouse": [P("#c8c4c0", "#fbf7f2", "#f4a9b8", "#7a7680"), P("#e8d4c0"), P("#b8946e"), P("#f4e8e4", None, "#f49ab0"),
+           P("#a8a0b8"), P("#d8b8a8"), P("#8a8a8a"), P("#e8b8c0")],
 }
-ITEMPAL = [(0, 0, 0), SOFT, rgb("#e0605a"), rgb("#a8403c"), rgb("#7cb85c"), rgb("#4e8a42"),
+EYES = ["#8a5a30", "#5a86d0", "#3f9a86", "#8a5ac8", "#d8982c"]
+ITEMPAL = [(0, 0, 0), (90, 58, 44), rgb("#e0605a"), rgb("#a8403c"), rgb("#7cb85c"), rgb("#4e8a42"),
            rgb("#6a98d8"), rgb("#4468a8"), rgb("#f6b4c8"), rgb("#f6d870"), rgb("#a07040"),
            rgb("#d09c68"), rgb("#fff6e8"), rgb("#b4d8f0"), rgb("#e0b448"), rgb("#8a7a6a")]
+OUT = (90, 58, 44)
 
-# ---------------------------------------------------------------- items
-def scarf():
-    c = Cv(20, 7); c.ell(10, 2.8, 9.4, 2.6, 2); c.rect(13, 4, 16, 6, 2); c.rect(13, 6, 16, 6, 3)
-    for x in range(2, 18, 3): c.put(x, 2, 3)
-    c.shade(2, 3); c.outline(); return c
+
+# ---------------------------------------------------------------- wearables (item palette; anchored per species)
 def tunic():
     c = Cv(14, 9); c.ell(7, 4.5, 6.5, 4, 4); c.rect(1, 5, 12, 5, 10)
     c.rect(6, 5, 7, 5, 9); c.rect(6, 2, 7, 3, 9); c.ell(7, 1, 3, 1.2, 5); c.shade(4, 5); c.outline(); return c
@@ -187,29 +315,97 @@ def overalls():
     c = Cv(14, 10); c.ell(7, 6, 6.5, 4, 6); c.rect(2, 0, 3, 3, 6); c.rect(10, 0, 11, 3, 6)
     c.rect(5, 5, 8, 7, 13); c.put(2, 3, 9); c.put(11, 3, 9)
     c.shade(6, 7); c.outline(); return c
-def flower():
-    c = Cv(11, 9)
-    for k in range(5):
-        a = math.radians(-90 + k * 72); c.ell(5.5 + 2.6 * math.cos(a), 4.5 + 2.6 * math.sin(a), 1.9, 1.9, 8)
-    c.ell(5.5, 4.5, 1.5, 1.5, 9); c.rect(4, 7, 5, 8, 4); c.outline(); return c
-def glasses():
+def scarf():
+    c = Cv(20, 7); c.ell(10, 2.8, 9.4, 2.6, 2); c.rect(13, 4, 16, 6, 2); c.rect(13, 6, 16, 6, 3)
+    for x in range(2, 18, 3): c.put(x, 2, 3)
+    c.shade(2, 3); c.outline(); return c
+def bandana():
+    c = Cv(15, 10); c.tri((0, 0), (14, 0), (7, 8.5), 6); c.rect(0, 0, 14, 1, 7)
+    for (x, y) in ((4, 3), (9, 3), (6, 5), (7, 3)): c.put(x, y, 12)
+    c.outline(); return c
+def bell():
+    c = Cv(12, 11); c.ell(6, 1.8, 5.6, 1.6, 2); c.ell(6, 6.6, 3.2, 3.2, 14); c.put(5, 5, 12); c.rect(5, 8, 6, 8, 1)
+    c.outline(); return c
+def bowtie():
+    c = Cv(14, 7); c.tri((0, 0), (6, 3.5), (0, 7), 8); c.tri((14, 0), (8, 3.5), (14, 7), 8)
+    c.rect(5, 2, 8, 5, 2); c.put(6, 3, 12); c.outline(); return c
+def flowers():
     c = Cv(24, 9)
-    for cx in (6, 18):
-        c.ell(cx, 4.5, 5.2, 4.4, 14); c.ell(cx, 4.5, 4.0, 3.2, 0)
-    c.rect(11, 3, 12, 3, 14); c.put(0, 3, 14); c.put(23, 3, 14); c.put(1, 2, 14); c.put(22, 2, 14)
-    return c
-def hat():
+    for k in range(6):
+        cx = 2.6 + k * 3.8; cy = 5.2 - 3.2 * math.sin(math.pi * k / 5)
+        col = (8, 12, 9)[k % 3]
+        for a in range(5):
+            t = math.radians(-90 + a * 72); c.ell(cx + 1.3 * math.cos(t), cy + 1.3 * math.sin(t), 1.15, 1.15, col)
+        c.put(int(cx), int(cy), 14 if col != 9 else 2)
+    for k in range(5):
+        c.put(int(4.5 + k * 3.8), int(6.5 - 3.2 * math.sin(math.pi * (k + .5) / 5)) + 1, 4)
+    c.outline(); return c
+def acornhat():
     c = Cv(16, 8); c.ell(8, 6, 7.5, 3.4, 10); c.rect(0, 6, 15, 7, 0)
     c.rect(7, 0, 8, 2, 10); c.ell(8, 3.6, 5.5, 1.5, 11)
     for x in range(1, 15):
         for y in range(3, 7):
             if (x + y) % 3 == 0 and c.get(x, y) == 10: c.put(x, y, 11)
     c.rect(8, 0, 11, 1, 4); c.outline(); return c
-OUTFITS = [scarf(), tunic(), overalls()]
-ACCS = [flower(), glasses(), hat()]
-# anchors (top-left of the item in 32x32 pet space): [animal][item]
-OUTFIT_AT = [[(6, 23), (9, 21), (9, 21)], [(6, 23), (9, 22), (9, 22)], [(6, 24), (9, 23), (9, 23)]]
-ACC_AT = [[(18, 2), (4, 11), (8, 0)], [(19, 4), (4, 12), (8, 1)], [(19, 1), (4, 11), (8, 0)]]
+def bow():
+    c = Cv(13, 9); c.ell(3.6, 4.5, 3.6, 3.2, 8); c.ell(9.4, 4.5, 3.6, 3.2, 8); c.ell(6.5, 4.5, 1.7, 1.7, 2)
+    c.put(2, 3, 12); c.put(10, 3, 12); c.outline(); return c
+def beret():
+    c = Cv(20, 9); c.ell(10, 5.5, 9.2, 3.4, 7); c.rect(0, 7, 19, 8, 0); c.ell(10, 4.6, 7, 1.6, 6)
+    c.rect(9, 0, 10, 2, 7); c.put(6, 4, 12); c.outline(); return c
+def phones():
+    c = Cv(28, 16)
+    for deg in range(180, 361, 3):
+        t = math.radians(deg); x, y = 14 + 12.2 * math.cos(t), 12 + 11 * math.sin(t)
+        c.ell(x, y, 1.1, 1.1, 7)
+    c.ell(2.6, 11, 2.7, 4, 2); c.ell(25.4, 11, 2.7, 4, 2); c.ell(2.2, 11, 1.2, 2.4, 3); c.ell(25.8, 11, 1.2, 2.4, 3)
+    c.outline(); return c
+def glasses():
+    c = Cv(24, 9)
+    for cx in (6, 18):
+        c.ell(cx, 4.5, 5.2, 4.4, 14); c.ell(cx, 4.5, 4.0, 3.2, 0)
+    c.rect(11, 3, 12, 3, 14); c.put(0, 3, 14); c.put(23, 3, 14); c.put(1, 2, 14); c.put(22, 2, 14)
+    return c
+def heartshades():
+    c = Cv(24, 10)
+    for cx in (6, 18):
+        c.ell(cx - 2.3, 3, 2.7, 2.7, 8); c.ell(cx + 2.3, 3, 2.7, 2.7, 8); c.tri((cx - 5, 3.8), (cx + 5, 3.8), (cx, 9), 8)
+        c.put(int(cx - 3), 2, 12)
+    c.rect(11, 2, 12, 2, 1); c.outline(); return c
+def bag():
+    c = Cv(12, 12)
+    for t in range(0, 9): c.rect(t, t * 5 // 8, t + 1, t * 5 // 8 + 1, 10)
+    c.ell(8, 8.5, 3.6, 3.2, 11); c.rect(5, 6, 10, 7, 10); c.put(8, 8, 9); c.outline(); return c
+def umbrella():
+    c = Cv(22, 30)
+    c.ell(11, 5, 10.5, 4.2, 4); c.rect(0, 6, 21, 9, 0); c.rect(11, 1, 11, 8, 5)
+    c.rect(16, 8, 17, 28, 10); c.put(15, 28, 10); c.put(14, 28, 10)
+    c.shade(4, 5); c.outline(); return c
+def wand():
+    c = Cv(10, 18); c.rect(4, 7, 5, 16, 10); c.rect(4, 14, 5, 16, 11)
+    pts = [(5 + (4 if k % 2 == 0 else 1.8) * math.cos(math.radians(-90 + k * 36)),
+            4.5 + (4 if k % 2 == 0 else 1.8) * math.sin(math.radians(-90 + k * 36))) for k in range(10)]
+    for k in range(10): c.tri((5, 4.5), pts[k], pts[(k + 1) % 10], 9)
+    c.outline(); return c
+
+# (art name, slot, factory) in global order
+ITEMS = [("tunic", 0, tunic), ("overalls", 0, overalls),
+         ("scarf", 1, scarf), ("bandana", 1, bandana), ("bell", 1, bell), ("bowtie", 1, bowtie),
+         ("flowers", 2, flowers), ("acornhat", 2, acornhat), ("bow", 2, bow), ("beret", 2, beret), ("phones", 2, phones),
+         ("glasses", 3, glasses), ("heartshades", 3, heartshades),
+         ("bag", 4, bag), ("umbrella", 4, umbrella), ("wand", 4, wand)]
+
+def item_anchor(name, w, h, g):
+    cx = 16 - w // 2
+    ht, ch, ey, bt = g["head_top"], g["chin"], g["eye_cy"], g["body_top"]
+    t = {"tunic": (cx, bt), "overalls": (cx, bt),
+         "scarf": (cx, ch - 1), "bandana": (cx, ch - 2), "bell": (cx, ch - 1), "bowtie": (cx, ch),
+         "flowers": (cx, ht - 3), "acornhat": (cx, ht - 5), "bow": (18, ht - 4), "beret": (7, ht - 4), "phones": (cx, ht - 1),
+         "glasses": (4, int(round(ey - 4.5))), "heartshades": (4, int(round(ey - 4.5))),
+         "bag": (10, bt), "umbrella": (10, 0), "wand": (23, 13)}[name]
+    x, y = t
+    return max(-8, min(32 - 1, x)), max(0, min(32 - h, y))
+
 
 # ---------------------------------------------------------------- icons 16x16
 def ic_apple():
@@ -253,9 +449,14 @@ def ic_star():
             8 + (7 if k % 2 == 0 else 3) * math.sin(math.radians(-90 + k * 36))) for k in range(10)]
     for k in range(10): c.tri((8, 8), pts[k], pts[(k + 1) % 10], 9)
     c.outline(); return c
+def ic_note():
+    c = Cv(16, 16); c.ell(5.5, 11.5, 3.4, 2.8, 14); c.rect(8, 2, 9, 11, 14); c.tri((9, 2), (14, 4), (9, 7), 14); c.put(4, 10, 12); c.outline(); return c
+def ic_back():
+    c = Cv(16, 16); c.tri((11, 2), (11, 14), (3, 8), 9); c.outline(); return c
 ICONS = [("apple", ic_apple), ("ball", ic_ball), ("moon", ic_moon), ("drop", ic_drop), ("bag", ic_bag),
          ("heart", ic_heart), ("bolt", ic_bolt), ("coin", ic_coin), ("acorn", ic_acorn), ("mush", ic_mush),
-         ("jar", ic_jar), ("star", ic_star)]
+         ("jar", ic_jar), ("star", ic_star), ("note", ic_note), ("back", ic_back)]
+
 
 # ---------------------------------------------------------------- output
 def arr(name, data, typ="uint8_t", per=16, const="const "):
@@ -263,66 +464,80 @@ def arr(name, data, typ="uint8_t", per=16, const="const "):
     for i in range(0, len(data), per): s += "    " + ", ".join("0x%02x" % v for v in data[i:i + per]) + ",\n"
     return s + "};\n"
 def c24(c): return "0x%02x%02x%02x" % c
+def q(s): return '"%s"' % s
 
 def main(outdir):
-    names = list(PETS)
-    cs, anchors = [], []
-    for fn in (fox, hedgehog, owl):
-        cv, fa, mouth = fn(); cs.append(cv); anchors.append((fa[:2], mouth))
+    ns = len(SPECIES)
     h = ["/* generated by tools/gen_art.py: do not edit */", "#ifndef WG_ART_H", "#define WG_ART_H", '#include <stdint.h>', "",
          "struct wg_img { uint8_t w, h; const uint8_t *d; };", "",
-         "enum { SP_FOX, SP_HEDGEHOG, SP_OWL, NSPECIES };",
+         "enum { " + ", ".join("SP_" + s[0].upper() for s in SPECIES) + ", NSPECIES };",
          "enum { FACE_NEUTRAL, FACE_HAPPY, FACE_SAD, FACE_SLEEP, FACE_EAT, FACE_BLINK, FACE_SULK, NFACES };",
-         "enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, NICONS };", "",
-         "extern const struct wg_img wg_body[NSPECIES], wg_egg, wg_face[NFACES], wg_mouth[NFACES], wg_outfit[3], wg_acc[3], wg_icon[NICONS];",
-         "extern const uint32_t wg_pet_pal[NSPECIES][4][16], wg_item_pal[16];",
-         "extern const int8_t wg_face_at[NSPECIES][2], wg_outfit_at[NSPECIES][3][2], wg_acc_at[NSPECIES][3][2];",
-         "extern const uint8_t wg_face_mouth[NSPECIES];", "#endif", ""]
+         "enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, IC_NOTE, IC_BACK, NICONS };",
+         "enum { " + ", ".join("IT_" + n.upper() for n, _, _ in ITEMS) + ", N_ITEMS };",
+         "#define N_PALETTES 8", "#define N_EYES 5", "",
+         "extern const struct wg_img wg_body[NSPECIES][2], wg_egg, wg_face[NFACES], wg_mouth[NFACES], wg_item[N_ITEMS], wg_icon[NICONS], wg_logo;",
+         "extern const uint32_t wg_pal4[NSPECIES][N_PALETTES][4], wg_eye[N_EYES], wg_item_pal[16], wg_logo_pal[16];",
+         "extern const int8_t wg_face_at[NSPECIES][2], wg_item_at[NSPECIES][N_ITEMS][2];",
+         "extern const uint8_t wg_face_mouth[NSPECIES], wg_item_slot[N_ITEMS];",
+         "extern const char *const wg_sp_name[NSPECIES], *const wg_sp_desc[NSPECIES], *const wg_sp_style[NSPECIES], *const wg_sp_style_name[NSPECIES][2];",
+         ]
     c = ["/* generated by tools/gen_art.py: do not edit */", '#include "art.h"', ""]
-    for i, cv in enumerate(cs): c.append(arr("body%d" % i, cv.pack()))
+    anchors, geoms, mouths = [], [], []
+    for si, (nm, fn, *_r) in enumerate(SPECIES):
+        for st in (0, 1):
+            cv, fa, mouth, g = fn(st)
+            c.append(arr("body%d_%d" % (si, st), cv.pack()))
+            if st == 0: anchors.append(fa); geoms.append(g); mouths.append(mouth)
     c.append(arr("egg0", egg().pack()))
-    fl = list(FACES)
+    fl = ["neutral", "happy", "sad", "sleep", "eat", "blink", "sulk"]
     for i, k in enumerate(fl):
         fc, fm = face(k)
         c.append(arr("face%d" % i, fc.pack())); c.append(arr("mouth%d" % i, fm.pack()))
-    for i, cv in enumerate(OUTFITS): c.append(arr("outfit%d" % i, cv.pack()))
-    for i, cv in enumerate(ACCS): c.append(arr("acc%d" % i, cv.pack()))
+    items = []
+    for i, (n, slot, fn) in enumerate(ITEMS):
+        cv = fn(); items.append(cv); c.append(arr("item%d" % i, cv.pack()))
     for i, (n, fn) in enumerate(ICONS): c.append(arr("icon%d" % i, fn().pack()))
-    def imgs(name, lst):  # lst of (w,h,sym)
-        return "const struct wg_img %s = {%d, %d, %s};\n" % (name, lst[0], lst[1], lst[2])
-    c.append("const struct wg_img wg_body[NSPECIES] = {" + ", ".join("{32, 32, body%d}" % i for i in range(3)) + "};")
-    c.append(imgs("wg_egg", (32, 32, "egg0")))
+    c.append("const struct wg_img wg_body[NSPECIES][2] = {" + ", ".join("{{32, 32, body%d_0}, {32, 32, body%d_1}}" % (i, i) for i in range(ns)) + "};")
+    c.append("const struct wg_img wg_egg = {32, 32, egg0};")
     c.append("const struct wg_img wg_face[NFACES] = {" + ", ".join("{24, 12, face%d}" % i for i in range(len(fl))) + "};")
     c.append("const struct wg_img wg_mouth[NFACES] = {" + ", ".join("{24, 12, mouth%d}" % i for i in range(len(fl))) + "};")
-    c.append("const struct wg_img wg_outfit[3] = {" + ", ".join("{%d, %d, outfit%d}" % (o.w, o.h, i) for i, o in enumerate(OUTFITS)) + "};")
-    c.append("const struct wg_img wg_acc[3] = {" + ", ".join("{%d, %d, acc%d}" % (o.w, o.h, i) for i, o in enumerate(ACCS)) + "};")
+    c.append("const struct wg_img wg_item[N_ITEMS] = {" + ", ".join("{%d, %d, item%d}" % (o.w, o.h, i) for i, o in enumerate(items)) + "};")
     c.append("const struct wg_img wg_icon[NICONS] = {" + ", ".join("{16, 16, icon%d}" % i for i in range(len(ICONS))) + "};")
-    c.append("const uint32_t wg_pet_pal[NSPECIES][4][16] = {")
-    for n in names:
-        c.append("  {" + ", ".join("{" + ", ".join(c24(x) for x in p) + "}" for p in PETS[n]) + "},")
+    c.append("const uint8_t wg_item_slot[N_ITEMS] = {" + ", ".join(str(s) for _, s, _ in ITEMS) + "};")
+    c.append("const uint32_t wg_pal4[NSPECIES][N_PALETTES][4] = {")
+    for sp in SPECIES:
+        pl = PALS[sp[0]]
+        assert len(pl) == 8, sp[0]
+        c.append("  {" + ", ".join("{" + ", ".join(c24(x) for x in p) + "}" for p in pl) + "},")
     c.append("};")
+    c.append("const uint32_t wg_eye[N_EYES] = {" + ", ".join("0x" + e[1:] for e in EYES) + "};")
     c.append("const uint32_t wg_item_pal[16] = {" + ", ".join(c24(x) for x in ITEMPAL) + "};")
-    c.append("const int8_t wg_face_at[NSPECIES][2] = {" + ", ".join("{%d, %d}" % a[0] for a in anchors) + "};")
-    c.append("const uint8_t wg_face_mouth[NSPECIES] = {" + ", ".join("1" if a[1] else "0" for a in anchors) + "};")
-    c.append("const int8_t wg_outfit_at[NSPECIES][3][2] = {" + ", ".join("{" + ", ".join("{%d, %d}" % p for p in row) + "}" for row in OUTFIT_AT) + "};")
-    c.append("const int8_t wg_acc_at[NSPECIES][3][2] = {" + ", ".join("{" + ", ".join("{%d, %d}" % p for p in row) + "}" for row in ACC_AT) + "};")
+    c.append("const int8_t wg_face_at[NSPECIES][2] = {" + ", ".join("{%d, %d}" % a for a in anchors) + "};")
+    c.append("const uint8_t wg_face_mouth[NSPECIES] = {" + ", ".join("1" if m else "0" for m in mouths) + "};")
+    rows = []
+    for si in range(ns):
+        rows.append("{" + ", ".join("{%d, %d}" % item_anchor(n, items[i].w, items[i].h, geoms[si]) for i, (n, _, _) in enumerate(ITEMS)) + "}")
+    c.append("const int8_t wg_item_at[NSPECIES][N_ITEMS][2] = {\n  " + ",\n  ".join(rows) + "};")
+    c.append("const char *const wg_sp_name[NSPECIES] = {" + ", ".join(q(s[2]) for s in SPECIES) + "};")
+    c.append("const char *const wg_sp_desc[NSPECIES] = {" + ", ".join(q(s[3]) for s in SPECIES) + "};")
+    c.append("const char *const wg_sp_style[NSPECIES] = {" + ", ".join(q(s[4]) for s in SPECIES) + "};")
+    c.append("const char *const wg_sp_style_name[NSPECIES][2] = {" + ", ".join("{%s, %s}" % (q(s[5][0]), q(s[5][1])) for s in SPECIES) + "};")
     # title logo (tools/assets/logo-128.png, RGBA): 15 colours + clear, 4bpp
     from PIL import Image
     im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "logo-128.png")).convert("RGBA")
     lw, lh = im.size
     solid = Image.new("RGB", im.size); solid.paste(im.convert("RGB"), mask=im.split()[3].point(lambda a: 255 if a >= 128 else 0))
-    q = solid.quantize(15, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    qp = q.getpalette()[:45]
+    qi = solid.quantize(15, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    qp = qi.getpalette()[:45]
     ld = Cv(lw, lh)
     for y in range(lh):
         for x in range(lw):
-            ld.p[y][x] = q.getpixel((x, y)) + 1 if im.getpixel((x, y))[3] >= 128 else 0
+            ld.p[y][x] = qi.getpixel((x, y)) + 1 if im.getpixel((x, y))[3] >= 128 else 0
     lpal = [(0, 0, 0)] + [tuple(qp[i * 3:i * 3 + 3]) for i in range(15)]
     c.append(arr("logo0", ld.pack()))
     c.append("const struct wg_img wg_logo = {%d, %d, logo0};" % (lw, lh))
     c.append("const uint32_t wg_logo_pal[16] = {" + ", ".join(c24(x) for x in lpal) + "};")
-    h.insert(h.index("#endif"), "extern const struct wg_img wg_logo;\nextern const uint32_t wg_logo_pal[16];")
-    open(os.path.join(outdir, "art.h"), "w").write("\n".join(h))
+    open(os.path.join(outdir, "art.h"), "w").write("\n".join(h) + "\n#endif\n")
     open(os.path.join(outdir, "art.c"), "w").write("\n".join(c) + "\n")
 
 if __name__ == "__main__":

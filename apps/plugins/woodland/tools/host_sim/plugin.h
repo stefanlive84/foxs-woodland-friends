@@ -9,6 +9,7 @@
 #include <sys/types.h>
 #include <fcntl.h>
 #include <string.h>
+#include <dirent.h>
 
 #define LCD_WIDTH 128
 #define LCD_HEIGHT 160
@@ -34,11 +35,24 @@ typedef uint16_t fb_data;
 #define BUTTON_POWER 0x80
 #define BUTTON_REL 0x08000000
 #define BUTTON_REPEAT 0x04000000
+#define ATTR_DIRECTORY 0x10
+#define SOUND_VOLUME 0
+#define REPEAT_ALL 1
+#define AUDIO_STATUS_PLAY 1
+#define AUDIO_STATUS_PAUSE 2
+#define PLAYLIST_INSERT_LAST (-3)
 
 enum plugin_status { PLUGIN_OK = 0 };
 struct frame_buffer_t { fb_data *fb_ptr; long stride; };
 struct viewport { struct frame_buffer_t *buffer; };
 struct screen { struct viewport **current_viewport; };
+struct dirinfo { unsigned attribute; };
+struct mp3entry { char path[260]; char *title; char *artist; unsigned long length, elapsed; };
+struct user_settings { int repeat_mode; };
+struct system_status { int volume; };
+struct playlist_info { int x; };
+struct playlist_insert_context { int x; };
+struct playlist_track_info { char filename[260]; int attr, index, display_index; };
 
 struct plugin_api {
     void (*lcd_update)(void);
@@ -65,11 +79,42 @@ struct plugin_api {
     void *(*memset)(void *, int, size_t);
     void *(*memmove)(void *, const void *, size_t);
     size_t (*strlcpy)(char *, const char *, size_t);
+    size_t (*strlcat)(char *, const char *, size_t);
     char *(*strchr)(const char *, int);
+    char *(*strrchr)(const char *, int);
+    int (*strcmp)(const char *, const char *);
+    int (*strcasecmp)(const char *, const char *);
     size_t (*strlen)(const char *);
     int (*snprintf)(char *, size_t, const char *, ...);
     void (*srand)(unsigned);
     int (*rand)(void);
+    void (*qsort)(void *, size_t, size_t, int (*)(const void *, const void *));
+    DIR *(*opendir)(const char *);
+    int (*closedir)(DIR *);
+    struct dirent *(*readdir)(DIR *);
+    struct dirinfo (*dir_get_info)(DIR *, struct dirent *);
+    struct user_settings *global_settings;
+    struct system_status *global_status;
+    int (*sound_min)(int);
+    int (*sound_max)(int);
+    void (*sound_set)(int, int);
+    int (*audio_status)(void);
+    void (*audio_stop)(void);
+    void (*audio_pause)(void);
+    void (*audio_resume)(void);
+    void (*audio_next)(void);
+    void (*audio_prev)(void);
+    struct mp3entry *(*audio_current_track)(void);
+    struct playlist_info *(*playlist_get_current)(void);
+    int (*playlist_get_track_info)(struct playlist_info *, int, struct playlist_track_info *);
+    int (*playlist_amount)(void);
+    int (*playlist_remove_all_tracks)(struct playlist_info *);
+    int (*playlist_create)(const char *, const char *);
+    int (*playlist_insert_context_create)(struct playlist_info *, struct playlist_insert_context *, int, bool, bool);
+    void (*playlist_insert_context_release)(struct playlist_insert_context *);
+    int (*playlist_insert_directory)(struct playlist_info *, const char *, int, bool, bool, struct playlist_insert_context *);
+    int (*playlist_shuffle)(int, int);
+    void (*playlist_start)(int, unsigned long, unsigned long);
 };
 extern const struct plugin_api *rb;
 enum plugin_status plugin_start(const void *param);

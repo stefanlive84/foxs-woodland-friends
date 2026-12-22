@@ -5,14 +5,16 @@
 
 struct wg_img { uint8_t w, h; const uint8_t *d; };
 
-enum { SP_FOX, SP_HEDGEHOG, SP_OWL, NSPECIES };
+enum { SP_FOX, SP_HEDGEHOG, SP_OWL, SP_RABBIT, SP_DEER, SP_SQUIRREL, SP_BADGER, SP_FROG, SP_BEAR, SP_MOUSE, NSPECIES };
 enum { FACE_NEUTRAL, FACE_HAPPY, FACE_SAD, FACE_SLEEP, FACE_EAT, FACE_BLINK, FACE_SULK, NFACES };
-enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, NICONS };
+enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, IC_NOTE, IC_BACK, NICONS };
+enum { IT_TUNIC, IT_OVERALLS, IT_SCARF, IT_BANDANA, IT_BELL, IT_BOWTIE, IT_FLOWERS, IT_ACORNHAT, IT_BOW, IT_BERET, IT_PHONES, IT_GLASSES, IT_HEARTSHADES, IT_BAG, IT_UMBRELLA, IT_WAND, N_ITEMS };
+#define N_PALETTES 8
+#define N_EYES 5
 
-extern const struct wg_img wg_body[NSPECIES], wg_egg, wg_face[NFACES], wg_mouth[NFACES], wg_outfit[3], wg_acc[3], wg_icon[NICONS];
-extern const uint32_t wg_pet_pal[NSPECIES][4][16], wg_item_pal[16];
-extern const int8_t wg_face_at[NSPECIES][2], wg_outfit_at[NSPECIES][3][2], wg_acc_at[NSPECIES][3][2];
-extern const uint8_t wg_face_mouth[NSPECIES];
-extern const struct wg_img wg_logo;
-extern const uint32_t wg_logo_pal[16];
+extern const struct wg_img wg_body[NSPECIES][2], wg_egg, wg_face[NFACES], wg_mouth[NFACES], wg_item[N_ITEMS], wg_icon[NICONS], wg_logo;
+extern const uint32_t wg_pal4[NSPECIES][N_PALETTES][4], wg_eye[N_EYES], wg_item_pal[16], wg_logo_pal[16];
+extern const int8_t wg_face_at[NSPECIES][2], wg_item_at[NSPECIES][N_ITEMS][2];
+extern const uint8_t wg_face_mouth[NSPECIES], wg_item_slot[N_ITEMS];
+extern const char *const wg_sp_name[NSPECIES], *const wg_sp_desc[NSPECIES], *const wg_sp_style[NSPECIES], *const wg_sp_style_name[NSPECIES][2];
 #endif

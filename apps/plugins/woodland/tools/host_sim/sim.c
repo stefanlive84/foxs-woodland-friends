@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <strings.h>
 #include "plugin.h"
 
 static fb_data fb[LCD_WIDTH * LCD_HEIGHT];
@@ -80,7 +81,7 @@ static void h_puts(int x, int y, const unsigned char *s)
 static int keycode(const char *n)
 {
     static const struct { const char *n; int c; } k[] = { {"UP", BUTTON_UP}, {"DOWN", BUTTON_DOWN}, {"LEFT", BUTTON_LEFT},
-        {"RIGHT", BUTTON_RIGHT}, {"OK", BUTTON_SELECT}, {"BACK", BUTTON_VOL_DOWN}, {"MENU", BUTTON_VOL_UP}, {"NONE", 0} };
+        {"RIGHT", BUTTON_RIGHT}, {"OK", BUTTON_SELECT}, {"BACK", BUTTON_VOL_DOWN}, {"MENU", BUTTON_VOL_UP}, {"HOLD", BUTTON_SELECT | BUTTON_REPEAT}, {"NONE", 0} };
     for (unsigned i = 0; i < sizeof k / sizeof *k; i++) if (!strcmp(n, k[i].n)) return k[i].c;
     return 0;
 }
@@ -106,13 +107,70 @@ static void path(const char *p, char *o) { snprintf(o, 512, "%s%s", root, p); }
 static int h_mkdir(const char *p) { char o[512]; path(p, o); return mkdir(o, 0777); }
 static int h_open(const char *p, int fl, ...) { char o[512]; path(p, o); return open(o, fl, 0666); }
 static size_t h_strlcpy(char *d, const char *s, size_t n) { size_t l = strlen(s); if (n) { size_t c = l >= n ? n - 1 : l; memcpy(d, s, c); d[c] = 0; } return l; }
+static size_t h_strlcat(char *d, const char *s, size_t n) { size_t l = strlen(d); return l + h_strlcpy(d + l, s, n > l ? n - l : 0); }
 static int h_snprintf(char *b, size_t n, const char *f, ...) { va_list a; va_start(a, f); int r = vsnprintf(b, n, f, a); va_end(a); return r; }
+
+/* ---- fake music: directories read from the host, a toy audio engine ---- */
+static char pl[64][260];
+static int npl, pl_idx, au_state;      /* au_state: 0 stopped, 1 playing, 2 paused */
+static long au_start;
+static struct mp3entry cur;
+static struct user_settings gset;
+static struct system_status gstat = { -30 };
+static int ext_ok(const char *n) { const char *d = strrchr(n, '.'); return d && (!strcasecmp(d, ".mp3") || !strcasecmp(d, ".ogg") || !strcasecmp(d, ".flac")); }
+static int cmpstr(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
+static void add_dir(const char *dir, bool rec)
+{
+    char hp[512], t[64][260]; int nt = 0; path(dir, hp);
+    DIR *d = opendir(hp); struct dirent *e; if (!d) return;
+    while ((e = readdir(d)) && nt < 64) {
+        if (e->d_name[0] == '.') continue;
+        snprintf(t[nt], 260, "%s/%s", dir, e->d_name); nt++;
+    }
+    closedir(d);
+    qsort(t, nt, 260, cmpstr);
+    for (int i = 0; i < nt; i++) {
+        char p2[512]; struct stat st; path(t[i], p2); stat(p2, &st);
+        if (S_ISDIR(st.st_mode)) { if (rec) add_dir(t[i], rec); }
+        else if (ext_ok(t[i]) && npl < 64) strcpy(pl[npl++], t[i]);
+    }
+}
+static DIR *h_opendir(const char *p) { char o[512]; path(p, o); return opendir(o); }
+static struct dirinfo h_dinfo(DIR *d, struct dirent *e) { (void)d; struct dirinfo i = { e->d_type == DT_DIR ? ATTR_DIRECTORY : 0 }; return i; }
+static int h_vmin(int s) { (void)s; return -74; }
+static int h_vmax(int s) { (void)s; return 6; }
+static void h_sset(int s, int v) { (void)s; (void)v; }
+static int h_astat(void) { return au_state == 0 ? 0 : au_state == 1 ? 1 : 3; }
+static void h_astop(void) { au_state = 0; }
+static void h_apause(void) { au_state = 2; }
+static void h_aresume(void) { au_state = 1; }
+static void h_anext(void) { if (npl) pl_idx = (pl_idx + 1) % npl; au_start = tick; }
+static void h_aprev(void) { if (npl) pl_idx = (pl_idx + npl - 1) % npl; au_start = tick; }
+static struct mp3entry *h_acur(void)
+{
+    if (!au_state || !npl) return NULL;
+    strcpy(cur.path, pl[pl_idx]); cur.title = NULL; cur.artist = (pl_idx & 1) ? "The Mossy Owls" : NULL;
+    cur.length = 215000; cur.elapsed = (tick - au_start) * 10 % 215000; return &cur;
+}
+static struct playlist_info plinfo;
+static struct playlist_info *h_plcur(void) { return &plinfo; }
+static int h_pltrack(struct playlist_info *p, int i, struct playlist_track_info *t) { (void)p; if (i >= npl) return -1; strcpy(t->filename, pl[i]); return 0; }
+static int h_plamount(void) { return npl; }
+static int h_plclear(struct playlist_info *p) { (void)p; npl = 0; return 0; }
+static int h_plcreate(const char *a, const char *b) { (void)a; (void)b; return 0; }
+static int h_ctxc(struct playlist_info *p, struct playlist_insert_context *c, int pos, bool q, bool pr) { (void)p; (void)c; (void)pos; (void)q; (void)pr; return 0; }
+static void h_ctxr(struct playlist_insert_context *c) { (void)c; }
+static int h_plins(struct playlist_info *p, const char *d, int pos, bool q, bool rec, struct playlist_insert_context *c) { (void)p; (void)pos; (void)q; (void)c; add_dir(d, rec); return 0; }
+static int h_plshuf(int seed, int start) { (void)seed; (void)start; return start < 0 ? 0 : start; }
+static void h_plstart(int i, unsigned long a, unsigned long b) { (void)a; (void)b; pl_idx = i; au_state = 1; au_start = tick; }
 
 static const struct plugin_api api = {
     h_update, h_setvp, h_font, h_mode, h_size, h_fg, h_puts, scrs, h_get, h_status, h_clear, h_dflt, h_sleep,
     &tick, h_time, h_mktime, h_mkdir, h_open, (int (*)(int))close, (ssize_t (*)(int, void *, size_t))read,
-    (ssize_t (*)(int, const void *, size_t))write, memset, memmove, h_strlcpy, strchr, strlen, h_snprintf,
-    srand, rand };
+    (ssize_t (*)(int, const void *, size_t))write, memset, memmove, h_strlcpy, h_strlcat, strchr, strrchr, strcmp, strcasecmp,
+    strlen, h_snprintf, srand, rand, qsort, h_opendir, closedir, readdir, h_dinfo, &gset, &gstat, h_vmin, h_vmax, h_sset,
+    h_astat, h_astop, h_apause, h_aresume, h_anext, h_aprev, h_acur, h_plcur, h_pltrack, h_plamount, h_plclear,
+    h_plcreate, h_ctxc, h_ctxr, h_plins, h_plshuf, h_plstart };
 const struct plugin_api *rb = &api;
 
 int main(int argc, char **argv)

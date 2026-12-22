@@ -9,6 +9,26 @@ struct wg_save sv;
 /* minutes of life at which each stage starts: baby, child, teen, adult */
 static const uint32_t stage_at[] = { 5, 12 * 60, 2 * 24 * 60, 5 * 24 * 60 };
 
+const struct item_def items[N_ITEMS] = {
+    /* slot      price unlock   starter */
+    { SL_OUTFIT, 30, 0,        1, "Tunic" },
+    { SL_OUTFIT, 40, 0,        1, "Overalls" },
+    { SL_NECK,   20, 0,        1, "Scarf" },
+    { SL_NECK,   25, ST_TEEN,  0, "Bandana" },
+    { SL_NECK,   15, 0,        0, "Bell" },
+    { SL_NECK,   20, ST_CHILD, 0, "Bow tie" },
+    { SL_HEAD,   20, 0,        1, "Flowers" },
+    { SL_HEAD,   30, 0,        1, "Acorn hat" },
+    { SL_HEAD,   15, 0,        0, "Bow" },
+    { SL_HEAD,   35, ST_ADULT, 0, "Beret" },
+    { SL_HEAD,   45, 0,        0, "Headphones" },
+    { SL_FACE,   30, 0,        1, "Glasses" },
+    { SL_FACE,   40, 0,        0, "Heart shades" },
+    { SL_HELD,   35, 0,        0, "Satchel" },
+    { SL_HELD,   45, 0,        0, "Leaf umbrella" },
+    { SL_HELD,   50, 0,        0, "Star wand" },
+};
+
 uint32_t rtc_now(void)
 {
     struct tm *t = rb->get_time();
@@ -49,45 +69,148 @@ void pet_save(void)
     rb->close(fd);
 }
 
+/* version 1 file: one outfit + one accessory, 4 colours, 3 species */
+struct wg_save_v1 {
+    uint32_t magic;
+    uint16_t version, size;
+    uint32_t last_time, age_min, best_score;
+    uint16_t need[N_COUNT];
+    uint16_t coins;
+    uint8_t  species, variant, outfit, acc;
+    uint8_t  owned_outfit, owned_acc;
+    uint8_t  food[N_FOOD];
+    uint8_t  created, sleeping, school_on, school_from, school_to, pad;
+    char     name[NAME_LEN + 1];
+    uint8_t  pad2[3];
+    uint16_t crc;
+    uint16_t pad3;
+};
+
+static uint16_t crc_bytes(const void *d, size_t n)
+{
+    const uint8_t *p = d;
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < n; i++) {
+        a = (a + p[i]) % 251;
+        b = (b + a) % 251;
+    }
+    return (uint16_t)((b << 8) | a);
+}
+
+/* v1 outfit 1..3 = scarf, tunic, overalls; acc 1..3 = flower, glasses, acorn hat */
+static void migrate_v1(const struct wg_save_v1 *o)
+{
+    static const uint8_t outfit_item[4] = { 0xff, IT_SCARF, IT_TUNIC, IT_OVERALLS };
+    static const uint8_t acc_item[4] = { 0xff, IT_FLOWERS, IT_GLASSES, IT_ACORNHAT };
+    rb->memset(&sv, 0, sizeof(sv));
+    sv.last_time = o->last_time;
+    sv.age_min = o->age_min;
+    sv.best_score = o->best_score;
+    for (int i = 0; i < N_COUNT; i++)
+        sv.need[i] = o->need[i];
+    sv.coins = o->coins;
+    sv.look.species = o->species < NSPECIES ? o->species : 0;
+    sv.look.variant = o->variant & 3;
+    sv.look.eye = o->variant % N_EYES;
+    for (int k = 1; k < 4; k++) {
+        if (o->owned_outfit & (1 << k))
+            sv.owned |= 1 << outfit_item[k];
+        if (o->owned_acc & (1 << k))
+            sv.owned |= 1 << acc_item[k];
+    }
+    if (o->outfit && o->outfit < 4) {
+        int it = outfit_item[o->outfit];
+        sv.look.worn[items[it].slot] = it + 1;
+        sv.owned |= 1 << it;
+    }
+    if (o->acc && o->acc < 4) {
+        int it = acc_item[o->acc];
+        sv.look.worn[items[it].slot] = it + 1;
+        sv.owned |= 1 << it;
+    }
+    for (int i = 0; i < N_FOOD; i++)
+        sv.food[i] = o->food[i];
+    sv.created = o->created;
+    sv.sleeping = o->sleeping;
+    sv.school_on = o->school_on;
+    sv.school_from = o->school_from;
+    sv.school_to = o->school_to;
+    rb->strlcpy(sv.name, o->name, sizeof(sv.name));
+}
+
 bool pet_load(void)
 {
-    static struct wg_save tmp;
+    static union { struct wg_save v2; struct wg_save_v1 v1; } u;
     int fd = rb->open(SAVE_PATH, O_RDONLY);
     if (fd < 0)
         return false;
-    ssize_t n = rb->read(fd, &tmp, sizeof(tmp));
+    ssize_t n = rb->read(fd, &u, sizeof(u));
     rb->close(fd);
-    if (n != (ssize_t)sizeof(tmp) || tmp.magic != SAVE_MAGIC || tmp.version != SAVE_VERSION
-        || tmp.size != sizeof(tmp))
+    if (n < 12 || u.v2.magic != SAVE_MAGIC)
         return false;
-    uint16_t c = tmp.crc;
-    tmp.crc = 0;
-    if (crc_of(&tmp) != c)
+    if (u.v2.version == 1 && n == (ssize_t)sizeof(u.v1) && u.v1.size == sizeof(u.v1)) {
+        uint16_t c = u.v1.crc;
+        u.v1.crc = 0;
+        if (crc_bytes(&u.v1, sizeof(u.v1) - 4) != c)
+            return false;
+        migrate_v1(&u.v1);
+        return sv.created != 0;
+    }
+    if (u.v2.version != SAVE_VERSION || n != (ssize_t)sizeof(u.v2) || u.v2.size != sizeof(u.v2))
         return false;
-    tmp.crc = c;
-    sv = tmp;
+    uint16_t c = u.v2.crc;
+    u.v2.crc = 0;
+    if (crc_of(&u.v2) != c)
+        return false;
+    u.v2.crc = c;
+    sv = u.v2;
+    if (sv.look.species >= NSPECIES || sv.look.variant >= N_PALETTES || sv.look.eye >= N_EYES)
+        return false;
     return sv.created != 0;
 }
 
-void pet_new(int species, int variant, int outfit, int acc, const char *name)
+void pet_new(const struct look *l, const char *name)
 {
     rb->memset(&sv, 0, sizeof(sv));
-    sv.species = species;
-    sv.variant = variant;
-    sv.outfit = outfit;
-    sv.acc = acc;
-    sv.owned_outfit = 1 | (1 << outfit);
-    sv.owned_acc = 1 | (1 << acc);
+    sv.look = *l;
+    for (int s = 0; s < N_SLOTS; s++)
+        if (l->worn[s])
+            sv.owned |= 1 << (l->worn[s] - 1);
     for (int i = 0; i < N_COUNT; i++)
         sv.need[i] = 800;
-    sv.food[FOOD_BERRY] = 0;
     sv.coins = 10;
-    sv.school_on = 0;
     sv.school_from = 8;
     sv.school_to = 15;
     rb->strlcpy(sv.name, name, sizeof(sv.name));
     sv.created = 1;
     sv.last_time = rtc_now();
+}
+
+/* next value of worn[slot] among "none" and the items in owned_mask */
+int slot_cycle(const struct look *l, int slot, int dir, unsigned owned_mask)
+{
+    int cur = l->worn[slot];                      /* 0 or item + 1 */
+    for (int step = 0; step <= N_ITEMS; step++) {
+        cur = (cur + dir + N_ITEMS + 1) % (N_ITEMS + 1);
+        if (cur == 0)
+            return 0;
+        if (items[cur - 1].slot == slot && (owned_mask & (1u << (cur - 1))))
+            return cur;
+    }
+    return 0;
+}
+
+/* gives the pet any wearable its life stage unlocks; returns the first new one */
+int pet_unlocked(void)
+{
+    int st = pet_stage(), got = -1;
+    for (int i = 0; i < N_ITEMS; i++)
+        if (items[i].unlock && st >= items[i].unlock && !(sv.owned & (1 << i))) {
+            sv.owned |= 1 << i;
+            if (got < 0)
+                got = i;
+        }
+    return got;
 }
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
