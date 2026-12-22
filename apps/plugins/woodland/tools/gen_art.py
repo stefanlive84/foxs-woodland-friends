@@ -497,6 +497,78 @@ def teatable():
     c.ell(18, 5.6, 2, 1.6, 12); c.outline(); return c
 
 
+
+# ---- island-only wearables (ids/slots/names come from ../island_items.h)
+def tiara():
+    c = Cv(14, 7); c.rect(1, 4, 12, 6, 14); c.tri((1, 4), (3, 0), (5, 4), 14); c.tri((5, 4), (7, 0), (9, 4), 14); c.tri((9, 4), (11, 0), (13, 4), 14)
+    c.put(3, 5, 13); c.put(7, 5, 13); c.put(10, 5, 13); c.put(7, 2, 13); c.outline(); return c
+def mossycape():
+    c = Cv(18, 10); c.ell(9, 5, 8.6, 4.6, 5); c.rect(0, 0, 17, 1, 4)
+    for (x, y) in ((3, 4), (7, 6), (12, 4), (14, 7), (5, 8)): c.put(x, y, 4)
+    c.rect(8, 1, 9, 2, 14); c.shade(5, 4); c.outline(); return c
+def acornpend():
+    c = Cv(10, 10)
+    for x, y in ((0, 0), (1, 1), (2, 2), (7, 2), (8, 1), (9, 0)): c.put(x, y, 14)
+    c.ell(5, 7, 2.6, 2.8, 14); c.ell(5, 5, 3.4, 1.8, 10); c.put(4, 7, 12); c.outline(); return c
+def rainbowscarf():
+    c = Cv(16, 8); c.ell(8, 3.5, 7.6, 3.4, 2)
+    c.rect(0, 2, 15, 2, 9); c.rect(0, 3, 15, 3, 4); c.rect(0, 4, 15, 4, 6)
+    c.rect(11, 5, 13, 7, 2); c.rect(11, 6, 13, 6, 9); c.rect(11, 7, 13, 7, 6); c.outline(); return c
+def starbow():
+    c = Cv(14, 9); c.tri((0, 1), (6, 4.5), (0, 8), 6); c.tri((14, 1), (8, 4.5), (14, 8), 6)
+    c.shade(6, 7); star(c, 7, 4.5, 3, 1.4, 9); c.outline(); return c
+def mushcap():
+    c = Cv(20, 10); c.ell(10, 6, 9.6, 4.4, 11); c.rect(0, 7, 19, 9, 0)
+    for (x, y) in ((5, 4), (10, 2), (15, 4), (8, 6)): c.put(x, y, 12); c.put(x + 1, y, 12)
+    c.shade(11, 10); c.outline(); return c
+def shellneck():
+    c = Cv(16, 7)
+    for k in range(7):
+        x = 1 + k * 2; y = int(1 + 3 * math.sin(math.pi * k / 6))
+        c.put(x, y, 12); c.put(x + 1, y, 8) if k % 2 else c.put(x, y + 1, 8)
+    c.outline(); return c
+def lantern2():
+    c = Cv(12, 18); c.rect(5, 7, 6, 17, 10); c.ell(6, 4, 4.4, 4.4, 9); c.ell(6, 4, 2.4, 2.4, 12)
+    c.put(3, 10, 9); c.put(9, 12, 9); c.rect(3, 0, 8, 0, 1) if False else None
+    c.outline(); return c
+def stonecrown():
+    c = Cv(14, 8); c.rect(1, 4, 12, 7, 15); c.tri((1, 4), (3, 0), (5, 4), 15); c.tri((5, 4), (7, 1), (9, 4), 15)
+    c.tri((9, 4), (11, 0), (13, 4), 15); c.put(4, 6, 12); c.put(8, 5, 12); c.put(11, 6, 12); c.rect(1, 7, 12, 7, 10); c.outline(); return c
+def leafcloak():
+    c = Cv(18, 11)
+    for k, col in enumerate((2, 9, 3, 14, 2, 9)):
+        c.ell(2.5 + k * 2.6, 3 + (k % 2) * 3, 2.4, 3.6, col)
+    c.rect(2, 0, 15, 1, 10); c.outline(); return c
+def moonglasses():
+    c = Cv(24, 10)
+    for cx in (6, 18):
+        c.ell(cx, 5, 5.2, 4.4, 14); c.ell(cx, 5, 4.0, 3.2, 7); c.ell(cx + 1.2, 4.4, 2.4, 2.4, 0)
+        c.ell(cx - 1, 5, 2.4, 2.6, 9) if False else None
+    c.rect(11, 4, 12, 4, 14); c.outline(); return c
+def seagoggles():
+    c = Cv(24, 10)
+    for cx in (6, 18):
+        c.ell(cx, 5, 5.2, 4.4, 10); c.ell(cx, 5, 4.0, 3.2, 13); c.put(int(cx) - 2, 3, 12)
+    c.rect(11, 4, 12, 4, 10); c.put(0, 4, 10); c.put(23, 4, 10); c.outline(); return c
+def crystalstaff():
+    c = Cv(10, 22); c.rect(4, 8, 5, 21, 10); c.tri((5, 0), (9, 5), (5, 10), 13); c.tri((5, 0), (1, 5), (5, 10), 12)
+    c.put(6, 4, 12); c.outline(); return c
+def wreath():
+    c = Cv(18, 7); c.ell(9, 3.5, 8.6, 3, 4); c.ell(9, 4.5, 6.4, 1.6, 0)
+    for (x, y, col) in ((2, 3, 8), (6, 1, 9), (11, 1, 12), (15, 3, 8), (9, 0, 2)): c.put(x, y, col); c.put(x + 1, y, col)
+    c.outline(); return c
+def wings():
+    c = Cv(28, 14)
+    c.ell(5, 5, 4.6, 3.2, 13); c.ell(6, 10, 3.6, 2.4, 13); c.ell(23, 5, 4.6, 3.2, 13); c.ell(22, 10, 3.6, 2.4, 13)
+    for (x, y) in ((4, 4), (22, 4), (5, 9), (21, 9)): c.put(x, y, 12)
+    c.rect(4, 6, 6, 6, 6); c.rect(21, 6, 23, 6, 6); c.outline(); return c
+def auroracape():
+    c = Cv(18, 12); c.ell(9, 6, 8.6, 5.4, 6); c.rect(0, 0, 17, 1, 6)
+    c.ell(9, 8, 6.4, 3.4, 8); c.rect(0, 9, 17, 11, 0)
+    c.rect(3, 4, 14, 5, 7); c.shade(6, 7)
+    for (x, y) in ((4, 3), (10, 2), (14, 5), (7, 7)): c.put(x, y, 12)
+    c.outline(); return c
+
 # ---- pride flags (held, free): own 16-colour palette each; 12x8 cloth + 2 px stick, 2-frame wave
 RB = ["#e40303", "#ff8c00", "#ffed00", "#008026", "#004dff", "#750787"]
 FLAGS = [  # (art name, shown name, [(colour, weight)], special)
@@ -582,6 +654,12 @@ ITEMS = [("tunic", 0, tunic), ("overalls", 0, overalls),
          ("bunting", 5, bunting), ("fairy", 5, fairy), ("starmobile", 5, starmobile), ("lantern", 5, lantern), ("moonsign", 5, moonsign),
          ("rug", 6, rug), ("stool", 6, stool), ("plant", 6, plant), ("bench", 6, bench), ("teatable", 6, teatable)]
 ITEMS += [("flag_" + f[0], 4, _mk_flag(k, 0)) for k, f in enumerate(FLAGS)]
+import re as _re
+_ISLE = _re.findall(r'X\((\d+),\s*(\d),\s*"([^"]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "island_items.h")).read().split("#define ISLE_LIST")[1])
+_ISLEFN = [tiara, mossycape, acornpend, rainbowscarf, starbow, mushcap, shellneck, lantern2, stonecrown, leafcloak,
+           moonglasses, seagoggles, crystalstaff, wreath, wings, auroracape]
+assert len(_ISLE) == 16 and len(ITEMS) == 49
+ITEMS += [("isle_%d" % int(i), int(sl), _ISLEFN[int(i)]) for i, sl, _n in _ISLE]
 ROOM_AT = {"bunting": (2, 22), "fairy": (2, 22), "starmobile": (90, 22), "lantern": (104, 22), "moonsign": (98, 22),
            "rug": (36, 93), "stool": (6, 80), "plant": (104, 72), "bench": (4, 86), "teatable": (98, 80)}
 
@@ -594,7 +672,7 @@ def item_anchor(name, w, h, g):
          "crown": (cx, ht - 5), "bobble": (cx, ht - 7), "mushhat": (cx, ht - 6),
          "glasses": (4, int(round(ey - 4.5))), "heartshades": (4, int(round(ey - 4.5))),
          "roundshades": (4, int(round(ey - 4.5))), "starshades": (4, int(round(ey - 5))),
-         "bag": (10, bt), **{"flag_" + f[0]: (16, 17) for f in FLAGS}, "umbrella": (10, 0), "wand": (23, 13), "balloon": (22, 0), "pennant": (23, 10)}.get(name, (0, 0))
+         "bag": (10, bt), "isle_0": (cx, ht - 4), "isle_1": (cx, bt - 1), "isle_2": (cx, ch - 1), "isle_3": (cx, ch - 1), "isle_4": (18, ht - 4), "isle_5": (cx, ht - 6), "isle_6": (cx, ch - 1), "isle_7": (21, 14), "isle_8": (cx, ht - 5), "isle_9": (cx, bt - 1), "isle_10": (4, int(round(ey - 5))), "isle_11": (4, int(round(ey - 5))), "isle_12": (21, 10), "isle_13": (cx, ht - 3), "isle_14": (2, bt - 4), "isle_15": (cx, bt - 1), **{"flag_" + f[0]: (16, 17) for f in FLAGS}, "umbrella": (10, 0), "wand": (23, 13), "balloon": (22, 0), "pennant": (23, 10)}.get(name, (0, 0))
     x, y = t
     if name.startswith("flag_"): return x, y        # the stick may run off the bottom of the 32x32
     return max(-8, min(32 - 1, x)), max(0, min(32 - h, y))
@@ -655,9 +733,12 @@ def ic_tool():
     c = Cv(16, 16)
     for t in range(0, 9): c.rect(3 + t, 12 - t, 4 + t, 13 - t, 15)
     c.ell(11, 5, 3.6, 3.6, 13); c.ell(12, 4, 1.6, 1.6, 0); c.outline(); return c
+def ic_map():
+    c = Cv(16, 16); c.ell(8, 8, 7, 7, 12); c.ell(8, 8, 5.6, 5.6, 6)
+    c.tri((8, 2.5), (6.4, 8), (9.6, 8), 2); c.tri((8, 13.5), (6.4, 8), (9.6, 8), 12); c.put(8, 8, 9); c.outline(); return c
 ICONS = [("apple", ic_apple), ("ball", ic_ball), ("moon", ic_moon), ("drop", ic_drop), ("bag", ic_bag),
          ("heart", ic_heart), ("bolt", ic_bolt), ("coin", ic_coin), ("acorn", ic_acorn), ("mush", ic_mush),
-         ("jar", ic_jar), ("star", ic_star), ("note", ic_note), ("back", ic_back), ("lock", ic_lock), ("cup", ic_cup), ("tool", ic_tool)]
+         ("jar", ic_jar), ("star", ic_star), ("note", ic_note), ("back", ic_back), ("lock", ic_lock), ("cup", ic_cup), ("tool", ic_tool), ("map", ic_map)]
 
 
 # ---------------------------------------------------------------- output
@@ -674,7 +755,7 @@ def main(outdir):
          "struct wg_img { uint8_t w, h; const uint8_t *d; };", "",
          "enum { " + ", ".join("SP_" + s[0].upper() for s in SPECIES) + ", NSPECIES };",
          "enum { FACE_NEUTRAL, FACE_HAPPY, FACE_SAD, FACE_SLEEP, FACE_EAT, FACE_BLINK, FACE_SULK, NFACES };",
-         "enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, IC_NOTE, IC_BACK, IC_LOCK, IC_CUP, IC_TOOL, NICONS };",
+         "enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, IC_NOTE, IC_BACK, IC_LOCK, IC_CUP, IC_TOOL, IC_MAP, NICONS };",
          "enum { " + ", ".join("IT_" + n.upper() for n, _, _ in ITEMS) + ", N_ITEMS };",
          "#define N_FLAGS %d" % len(FLAGS), "#define IT_FLAG0 IT_FLAG_RAINBOW",
          "extern const struct wg_img wg_flag_b[N_FLAGS]; extern const uint32_t wg_flag_pal[N_FLAGS][16]; extern const char *const wg_flag_name[N_FLAGS];",

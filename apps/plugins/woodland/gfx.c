@@ -286,6 +286,18 @@ static void compose(const struct look *l, int face, bool egg)
     }
 }
 
+/* a wearable at double size; silhouette = one dark colour (not found yet) */
+void gfx_item(int item, int x, int y, bool sil)
+{
+    const struct wg_img *im = &wg_item[item];
+    for (int j = 0; j < im->h; j++)
+        for (int i = 0; i < im->w; i++) {
+            int v = nib(im, i, j);
+            if (v)
+                gfx_rect(x + 2 * i, y + 2 * j, 2, 2, sil ? col_shadow : item_pal[v]);
+        }
+}
+
 /* room decorations (item + 1, 0 = none) drawn on the screen behind the pet */
 void gfx_room(int hang, int floor)
 {

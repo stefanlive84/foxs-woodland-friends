@@ -86,3 +86,10 @@ Script lines: `K tick OK|UP|DOWN|LEFT|RIGHT|BACK|MENU`, `H tick L|R|N` (held), `
 - result.txt keys the arcade games may write (unknown keys ignored): `coins` (0..500), `happy` (0..30), `game` (burrow|breaker|tumble|studio), `level` (burrow level), `score` (tumble score), `lines` (leaf lines cleared this run), `designs` (designs saved).
 - Tools hooks: `woodland_tools_menu/tick/keep_awake` (apps/woodland_tools). tools_stub.c has weak stubs for the host preview only; it is not in apps/SOURCES.
 - Host preview: tools/host_sim/cheat.c (env WG_CHEAT) patches the loaded pet for screenshots.
+
+## Round 5: many pets and the Woodland Isle
+
+- Up to 8 pets (More > Pets): own name, look, wearables, needs and age; the active pet is the one on screen, the others age and tire at half speed. Coins, shop stock, owned items and badges are shared. Counters for badges are shared too. Raising a pet to adult brings a new egg. Save v5 (v1-v4 migrate; the old pet becomes pet 1).
+- Explore (main bar) launches the separate plugin apps/plugins/fwf_isle (not in the core, to save flash). It generates a new island each trip and needs no files. Island wearables are shared in island_items.h; the Collection book (More) lists them.
+- pet.txt now has: name, species, species_id, energy (0..100), pet (active slot), pets (count), owned (island item ids).
+- result.txt from the isle: coins, happy, game=isle, energy=-N, biome_likes=N, found=id,id, egg=<species>.

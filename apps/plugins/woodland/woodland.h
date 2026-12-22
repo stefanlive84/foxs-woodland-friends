@@ -4,11 +4,12 @@
 #define WOODLAND_H
 #include "plugin.h"
 #include "art.h"
+#include "island_items.h"
 
 #define SAVE_DIR   "/.rockbox/woodland"
 #define SAVE_PATH  SAVE_DIR "/save.dat"
 #define SAVE_MAGIC 0x574f4f44u /* "WOOD" */
-#define SAVE_VERSION 4         /* v1, v2 and v3 saves are migrated on load */
+#define SAVE_VERSION 5         /* v1 to v4 saves are migrated on load */
 
 /* the game is linked into the core: keep its global names out of the way */
 #define sv wg_sv
@@ -31,14 +32,24 @@ enum { SL_OUTFIT, SL_NECK, SL_HEAD, SL_FACE, SL_HELD, SL_HANG, SL_FLOOR, N_SLOTS
 /* achievements: each one is a counter reaching a goal and may unlock shop items */
 enum { A_HATCH, A_CHILD, A_TEEN, A_ADULT, A_FEED10, A_FEED50, A_WASH10, A_SLEEP10, A_CATCH20, A_CATCH50,
        A_PLAY10, A_COINS200, A_COINS1000, A_BUY5, A_OWN12, A_SONGS10, A_SONGS50, A_STREAK3, A_STREAK7,
-       A_BURROW3, A_TUMBLE300, A_LINES20, A_DESIGN3, N_ACH };
+       A_BURROW3, A_TUMBLE300, A_LINES20, A_DESIGN3, A_LIKE10, A_FIND3, N_ACH };
 #define A_NONE 255                 /* item or food open from the start */
+#define A_ISLE 254                 /* island-only wearable: found on the isle, never sold */
 
 /* how a pet looks: everything the customise screen edits */
 struct look {
     uint8_t species, variant, eye, mark, style;
     uint8_t worn[N_SLOTS];       /* per slot: 0 = nothing, else item index + 1 */
     uint8_t design;              /* 0 = the animal, 1..8 = Pixel Studio design dN-1.raw */
+};
+
+/* an extra pet while it is not the active one (the active pet lives in the sv fields) */
+struct pet_slot {
+    char     name[NAME_LEN + 1];
+    uint8_t  used, sleeping;
+    struct look look;
+    uint16_t need[N_COUNT];
+    uint32_t age_min;
 };
 
 struct wg_save {
@@ -59,6 +70,11 @@ struct wg_save {
     uint32_t last_day;           /* RTC day number of the last visit (streaks) */
     uint16_t feeds, washes, sleeps, plays, buys, songs, tumble, lines;
     uint8_t  streak, best_streak, burrow, designs;
+    /* v5: up to 8 pets; everything above is the active pet or shared by all */
+    uint8_t  n_pets, active, owned_hi[2];     /* owned_hi: item bits 64 and up */
+    uint16_t likes;                           /* visits to liked biomes on the isle */
+    uint8_t  finds, pad_a;                    /* island wearables found */
+    struct pet_slot pets[ISLE_MAX_PETS];
     uint16_t crc;
     uint16_t pad3;
 };
@@ -99,6 +115,11 @@ int  pet_mood(void);                      /* FACE_* for the current needs */
 bool pet_school_now(void);
 uint32_t rtc_now(void);                   /* 0 if the clock is not valid */
 void pet_add(int need, int amount);
+int  pet_add_egg(int species);            /* new pet (an egg) in a free slot: slot, or -1 when full */
+void pet_store_active_pub(void);          /* copy the active pet into its slot (for the Pets screen) */
+void pet_switch(int n);                   /* make pet n the active one */
+int  pet_stage_of(uint32_t age_min);
+const char *wg_default_name(int species);
 bool own_has(int item);
 void own_set(int item);
 int  own_count(void);
@@ -129,6 +150,7 @@ void gfx_text_c(int cx, int y, const char *s, fb_data c);
 int  gfx_text_w(const char *s);
 void gfx_img(const struct wg_img *im, const fb_data *pal, int x, int y);
 void gfx_icon(int icon, int x, int y);
+void gfx_item(int item, int x, int y, bool silhouette);   /* a wearable at 2x, for the collection book */
 void gfx_room(int hang, int floor);       /* room items (item index + 1, 0 = none) behind the pet */
 void gfx_logo(int x, int y);
 void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg);
@@ -169,6 +191,7 @@ bool woodland_tools_keep_awake(void);     /* true while an alarm or timer needs 
 
 /* arcade.c */
 void arcade_run(void);
+void arcade_explore(void);                /* launch the Woodland Isle plugin */
 
 /* minigame.c */
 int  minigame_run(void);                  /* returns score */

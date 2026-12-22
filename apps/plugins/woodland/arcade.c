@@ -19,7 +19,7 @@ static const struct { const char *file, *name; } games[N_GAMES] = {
 static bool write_pet_files(void)
 {
     uint8_t row[64];
-    char b[48];
+    char b[120];
     rb->mkdir("/.rockbox");
     rb->mkdir(WG_DIR);
     int fd = rb->open(WG_DIR "/pet.raw", O_WRONLY | O_CREAT | O_TRUNC, 0666);
@@ -34,7 +34,13 @@ static bool write_pet_files(void)
     fd = rb->open(WG_DIR "/pet.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd < 0)
         return false;
-    int n = rb->snprintf(b, sizeof(b), "name=%s\nspecies=%s\n", sv.name, wg_sp_name[sv.look.species]);
+    int n = rb->snprintf(b, sizeof(b), "name=%s\nspecies=%s\nspecies_id=%d\nenergy=%d\npet=%d\npets=%d\nowned=",
+                         sv.name, wg_sp_name[sv.look.species], sv.look.species, sv.need[N_ENERGY] / 10,
+                         sv.active, sv.n_pets);
+    for (int i = 0; i < ISLE_N && n < (int)sizeof(b) - 4; i++)       /* island wearables she owns */
+        if (own_has(ISLE_FIRST + i))
+            n += rb->snprintf(b + n, sizeof(b) - n, n && b[n - 1] != '=' ? ",%d" : "%d", i);
+    n += rb->snprintf(b + n, sizeof(b) - n, "\n");
     rb->write(fd, b, n);
     rb->close(fd);
     return true;
@@ -45,8 +51,9 @@ static bool write_pet_files(void)
  * Unknown keys are ignored. Returns the coins earned (0 if there is no file). */
 static int read_result(void)
 {
-    char b[160], game[12];
-    int coins = 0, happy = 0, level = 0, score = 0, lines = 0, designs = 0;
+    char b[200], game[12];
+    int coins = 0, happy = 0, level = 0, score = 0, lines = 0, designs = 0, energy = 0, likes = 0, egg = -1;
+    int found[ISLE_N], nfound = 0;
     game[0] = 0;
     int fd = rb->open(WG_DIR "/result.txt", O_RDONLY);
     if (fd < 0)
@@ -70,7 +77,24 @@ static int read_result(void)
             lines = rb->atoi(p + 6);
         else if (!rb->strncmp(p, "designs=", 8))
             designs = rb->atoi(p + 8);
-        else if (!rb->strncmp(p, "game=", 5)) {
+        else if (!rb->strncmp(p, "energy=", 7))
+            energy = rb->atoi(p + 7);
+        else if (!rb->strncmp(p, "biome_likes=", 12))
+            likes = rb->atoi(p + 12);
+        else if (!rb->strncmp(p, "egg=", 4))
+            egg = rb->atoi(p + 4);
+        else if (!rb->strncmp(p, "found=", 6)) {
+            for (const char *q = p + 6; nfound < ISLE_N; ) {
+                if (*q < '0' || *q > '9')
+                    break;
+                found[nfound++] = rb->atoi(q);
+                while (*q >= '0' && *q <= '9')
+                    q++;
+                if (*q != ',')
+                    break;
+                q++;
+            }
+        } else if (!rb->strncmp(p, "game=", 5)) {
             int i = 0;
             for (const char *q = p + 5; *q && *q != '\n' && *q != '\r' && i < (int)sizeof(game) - 1; q++)
                 game[i++] = *q;
@@ -86,6 +110,23 @@ static int read_result(void)
     wg_add_coins(coins);
     pet_add(N_HAPPY, happy * 10);            /* happy is in points of the 0..100 bar */
     note_arcade(game[0] ? game : NULL, level, score, lines, designs);
+    if (energy < 0)                          /* the isle trip tired the pet: energy=-N points of 0..100 */
+        pet_add(N_ENERGY, energy < -100 ? -1000 : energy * 10);
+    if (likes > 0)
+        sv.likes = sv.likes + likes > 9999 ? 9999 : sv.likes + likes;
+    for (int i = 0; i < nfound; i++)
+        if (found[i] >= 0 && found[i] < ISLE_N && !own_has(ISLE_FIRST + found[i])) {
+            own_set(ISLE_FIRST + found[i]);
+            if (sv.finds < 255)
+                sv.finds++;
+            wg_message("New find!", items[ISLE_FIRST + found[i]].name, 3 * HZ);
+        }
+    if (egg >= 0 && egg < NSPECIES) {
+        if (pet_add_egg(egg) >= 0)
+            wg_message("You found an egg!", "See it in Pets", 3 * HZ);
+        else
+            wg_message("No room for", "another friend", 3 * HZ);
+    }
     return coins;
 }
 
@@ -115,6 +156,16 @@ static void launch(const char *path)
         wg_message(msg, "Well played!", 2 * HZ);
     }
     wg_toasts();
+}
+
+/* Explore: the Woodland Isle plugin (a separate .rock, same hand-over as the games) */
+void arcade_explore(void)
+{
+    if (!rb->file_exists(FWF_DIR "fwf_isle.rock")) {
+        wg_message("The isle is not", "installed yet", 2 * HZ);
+        return;
+    }
+    launch(FWF_DIR "fwf_isle.rock");
 }
 
 void arcade_run(void)

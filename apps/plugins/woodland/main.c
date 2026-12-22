@@ -68,6 +68,7 @@ int wg_key(int timeout)
 static const char *const default_name[NSPECIES] = { "Rusty", "Bramble", "Hoot", "Clover", "Fern", "Nutmeg",
                                                     "Stripe", "Pip", "Honey", "Button" };
 static const char *const slot_name[N_SLOTS] = { "Outfit", "Neck", "Head", "Face", "Held", "Hang", "Floor" };
+const char *wg_default_name(int sp) { return default_name[sp < NSPECIES ? sp : 0]; }
 static const char *const mark_name[4] = { "None", "Spots", "Stripes", "Patch" };
 static const char *const stage_name[] = { "Egg", "Baby", "Child", "Teen", "Adult" };
 static const int stage_size[] = { 40, 32, 44, 54, 64 };
@@ -442,9 +443,9 @@ static int cur_face(bool dancing)
     return f;
 }
 
-#define N_ACTIONS 6
-static const int menu_icon[N_ACTIONS] = { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_NOTE, IC_STAR };
-static const char *const menu_label[N_ACTIONS] = { "Feed", "Play", "Sleep", "Wash", "Music", "More" };
+#define N_ACTIONS 7
+static const int menu_icon[N_ACTIONS] = { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_NOTE, IC_MAP, IC_STAR };
+static const char *const menu_label[N_ACTIONS] = { "Feed", "Play", "Sleep", "Wash", "Music", "Explore", "More" };
 static const int need_icon[N_COUNT] = { IC_APPLE, IC_HEART, IC_BOLT, IC_DROP };
 static const uint32_t need_col[N_COUNT] = { 0xe0605a, 0xf06a9a, 0xe8b02c, 0x4a9ad8 };
 
@@ -517,9 +518,9 @@ static void draw_main_nu(int sel)
     }
     gfx_panel(2, 141, WG_W - 4, 18, col_cream);
     for (int i = 0; i < N_ACTIONS; i++) {
-        int x = 5 + i * 20;
+        int x = 5 + i * 17;
         if (i == sel && !sv.sleeping)
-            gfx_rrect(x - 2, 142, 20, 16, 3, col_sel);
+            gfx_rrect(x - 1, 142, 18, 16, 3, col_sel);
         gfx_icon(menu_icon[i], x, 142);
     }
 }
@@ -699,6 +700,8 @@ static void toast_run(int a)
             rb->snprintf(l4, sizeof(l4), "Free gift: %s", items[i].name);
             break;
         }
+    if (a == A_ADULT && !l4[0])
+        rb->strlcpy(l4, "A new egg: see Pets", sizeof(l4));
     int lines = 3 + (l3[0] != 0) + (l4[0] != 0);
     int h = 10 + lines * (font_h + 3) + 4, y = 52;
     long end = *rb->current_tick + 4 * HZ;
@@ -812,7 +815,7 @@ static int cat_entries(int cat, int *ent)
             ent[n++] = -1 - f;
         return n;
     }
-    for (int i = 0; i < N_ITEMS; i++)
+    for (int i = 0; i < IT_ISLE_0; i++)           /* island wearables are never sold */
         if (item_cat(i) == cat)
             ent[n++] = i;
     return n;
@@ -1073,15 +1076,137 @@ static bool reset_pet(void)
     return true;
 }
 
+/* ---- Pets: up to 8, one active; the others live at half speed */
+
+static const char *const biome_name[6] = { "meadow", "water", "forest", "hills", "beach", "cave" };
+static const uint8_t isle_likes[NSPECIES] = ISLE_LIKES;
+
+static void likes_text(int sp, char *b, size_t n)
+{
+    int k = 0;
+    rb->strlcpy(b, "Likes", n);
+    for (int i = 0; i < 6; i++)
+        if ((isle_likes[sp] >> i & 1) && k++ < 2) {
+            rb->strlcat(b, k == 1 ? " " : "/", n);
+            rb->strlcat(b, biome_name[i], n);
+        }
+}
+
+static void pets_screen(void)
+{
+    int sel = sv.active;
+    for (;;) {
+        char b[32];
+        pet_store_active_pub();
+        gfx_scene(false);
+        gfx_panel(2, 2, WG_W - 4, 16, col_orange);
+        rb->snprintf(b, sizeof(b), "Pets %d/%d", sv.n_pets, ISLE_MAX_PETS);
+        gfx_text_c(WG_W / 2, 6, b, col_cream);
+        for (int i = 0; i < ISLE_MAX_PETS; i++) {
+            const struct pet_slot *p = &sv.pets[i];
+            int cx = 3 + (i & 3) * 31, cy = 20 + (i >> 2) * 41;
+            gfx_panel(cx, cy, 29, 39, i == sel ? col_sel : col_cream);
+            if (!p->used) {
+                gfx_text_c(cx + 14, cy + 15, "+", col_grey);
+                continue;
+            }
+            char nm[5];
+            rb->strlcpy(nm, p->name, sizeof(nm));
+            gfx_pet(cx + 4, cy + 2, 21, &p->look, FACE_HAPPY, pet_stage_of(p->age_min) == ST_EGG);
+            gfx_text_c(cx + 14, cy + 24, nm, col_brown);
+            if (i == sv.active)
+                gfx_rrect(cx + 5, cy + 34, 19, 3, 1, col_orange);
+        }
+        gfx_panel(2, 104, WG_W - 4, 38, col_cream);
+        const struct pet_slot *p = &sv.pets[sel < ISLE_MAX_PETS ? sel : sv.active];
+        if (sel < ISLE_MAX_PETS && p->used) {
+            rb->snprintf(b, sizeof(b), "%s %s", stage_name[pet_stage_of(p->age_min)], wg_sp_name[p->look.species]);
+            gfx_text_c(WG_W / 2, 108, p->name, col_orange);
+            gfx_text_c(WG_W / 2, 119, b, col_brown);
+            likes_text(p->look.species, b, sizeof(b));
+            gfx_text_c(WG_W / 2, 130, b, col_grey);
+        } else if (sel < ISLE_MAX_PETS) {
+            gfx_text_c(WG_W / 2, 118, "Eggs come from the isle", col_brown);
+        }
+        gfx_rrect(34, 145, 60, 13, 3, sel == 8 ? col_orange : col_shadow);
+        gfx_text_c(WG_W / 2, 148, "< Back", sel == 8 ? col_cream : col_brown);
+        gfx_update();
+        int k = wg_key(HZ / 5);
+        if (k == K_LEFT) {
+            if (sel == 0 || sel == 8) return;
+            sel--;
+        } else if (k == K_RIGHT) {
+            if (sel < 7) sel++;
+        } else if (k == K_UP) {
+            sel = sel == 8 ? 4 : sel >= 4 ? sel - 4 : sel;
+        } else if (k == K_DOWN) {
+            sel = sel < 4 ? sel + 4 : 8;
+        } else if (k == K_BACK) {
+            return;
+        } else if (k == K_OK) {
+            if (sel == 8)
+                return;
+            if (!sv.pets[sel].used) {
+                wg_message("Empty for now", "Find eggs on the isle", 2 * HZ);
+            } else if (sel != sv.active) {
+                pet_switch(sel);
+                pet_save();
+                rb->snprintf(b, sizeof(b), "Playing with %s", sv.name);
+                wg_message(b, NULL, 2 * HZ);
+            }
+        }
+    }
+}
+
+/* ---- Collection book of island wearables */
+
+#define ISLE_HINT(id, slot, name, r, b, w, hint) hint,
+#define ISLE_RAR(id, slot, name, r, b, w, hint) r,
+static const char *const isle_hint[ISLE_N] = { ISLE_LIST(ISLE_HINT) };
+static const uint8_t isle_rar[ISLE_N] = { ISLE_LIST(ISLE_RAR) };
+
+static void collection_extra(int sel)
+{
+    bool got = own_has(ISLE_FIRST + sel);
+    gfx_panel(2, 20, WG_W - 4, 50, col_cream);
+    const struct wg_img *im = &wg_item[ISLE_FIRST + sel];
+    gfx_item(ISLE_FIRST + sel, WG_W / 2 - im->w, 24, !got);
+    gfx_text_c(WG_W / 2, 52, got ? items[ISLE_FIRST + sel].name : "???", got ? col_orange : col_grey);
+    gfx_text_c(WG_W / 2, 61, isle_hint[sel], col_brown);
+}
+
+static void collection(void)
+{
+    static struct li it[ISLE_N];
+    char title[24];
+    static int sel;
+    int got = 0;
+    for (int i = 0; i < ISLE_N; i++) {
+        bool g = own_has(ISLE_FIRST + i);
+        got += g;
+        rb->strlcpy(it[i].text, g ? items[ISLE_FIRST + i].name : "???", sizeof(it[i].text));
+        rb->strlcpy(it[i].right, isle_rar[i] > 1 ? "Legend" : "Rare", sizeof(it[i].right));
+        it[i].icon = g ? -1 : LI_LOCK;
+    }
+    rb->snprintf(title, sizeof(title), "Collection %d/%d", got, ISLE_N);
+    for (;;) {
+        sel = run_list(title, it, ISLE_N, 74, sel, 12, collection_extra, true);
+        if (sel < 0) {
+            sel = 0;
+            return;
+        }
+    }
+}
+
 /* 0 = back to the pet, 1 = switch off, 2 = USB got connected in Tools */
 static int more_menu(void)
 {
-    struct li it[9];
+    struct li it[11];
     char bd[16];
-    static const char *const txt[9] = { "Wardrobe", "Shop", "Badges", "Arcade", "Tools", "School hours", "About pet",
-                                        "Reset pet", "Sleep / Off" };
-    static const int ic[9] = { IC_HEART, IC_BAG, IC_CUP, IC_BALL, IC_TOOL, IC_MOON, IC_STAR, IC_ACORN, IC_MOON };
-    for (int i = 0; i < 9; i++) {
+    static const char *const txt[11] = { "Wardrobe", "Pets", "Shop", "Badges", "Collection", "Arcade", "Tools",
+                                         "School hours", "About pet", "Reset pet", "Sleep / Off" };
+    static const int ic[11] = { IC_HEART, IC_STAR, IC_BAG, IC_CUP, IC_MAP, IC_BALL, IC_TOOL, IC_MOON, IC_STAR, IC_ACORN, IC_MOON };
+    for (int i = 0; i < 11; i++) {
         rb->strlcpy(it[i].text, txt[i], sizeof(it[i].text));
         it[i].right[0] = 0;
         it[i].icon = ic[i];
@@ -1089,23 +1214,26 @@ static int more_menu(void)
     int sel = 0;
     for (;;) {
         rb->snprintf(bd, sizeof(bd), "%d/%d", ach_earned(), N_ACH);
-        rb->strlcpy(it[2].right, bd, sizeof(it[2].right));
-        sel = run_list("More", it, 9, 22, sel, 18, NULL, true);
+        rb->strlcpy(it[3].right, bd, sizeof(it[3].right));
+        rb->snprintf(it[1].right, sizeof(it[1].right), "%d/%d", sv.n_pets, ISLE_MAX_PETS);
+        sel = run_list("More", it, 11, 22, sel, 18, NULL, true);
         switch (sel) {
         case 0: wardrobe(); pet_save(); break;
-        case 1: shop(); break;
-        case 2: badges(); break;
-        case 3: arcade_run(); break;
-        case 4:
+        case 1: pets_screen(); break;
+        case 2: shop(); break;
+        case 3: badges(); break;
+        case 4: collection(); break;
+        case 5: arcade_run(); break;
+        case 6:
             if (woodland_tools_menu() == 1) {
                 want_usb = true;
                 return 2;
             }
             break;
-        case 5: school_settings(); break;
-        case 6: info(); break;
-        case 7: if (reset_pet()) return 0; break;
-        case 8:
+        case 7: school_settings(); break;
+        case 8: info(); break;
+        case 9: if (reset_pet()) return 0; break;
+        case 10:
             if (!woodland_tools_keep_awake()
                 || confirm("An alarm is set.", "Switch off anyway?", "It won't ring."))
                 return 1;
@@ -1165,13 +1293,18 @@ static void play_loop(void)
         case K_RIGHT: sel = (sel + 1) % N_ACTIONS; break;
         case K_MENU: if (more_menu()) return; break;
         case K_OK:
-            if (sel == 5) {
+            if (sel == 6) {
                 if (more_menu())
                     return;
             } else if (sel == 4) {
                 music_room();
             } else if (st == ST_EGG) {
                 set_note("Still an egg...");
+            } else if (sel == 5) {
+                if (sv.need[N_ENERGY] < 300)
+                    set_note("Too tired to explore");
+                else
+                    arcade_explore();
             } else if (sel == 0) {
                 do_feed();
             } else if (sel == 1) {

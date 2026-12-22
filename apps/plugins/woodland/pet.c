@@ -2,6 +2,8 @@
 #include "woodland.h"
 
 struct wg_save sv;
+static void pet_store_active(void);
+void pet_store_active_pub(void) { pet_store_active(); }
 
 #define CATCHUP_CAP_MIN  (10 * 60)     /* needs decay for at most 10 hours of power-off */
 #define MAX_OFFLINE_MIN  (30 * 24 * 60)
@@ -54,7 +56,11 @@ const struct item_def items[] = {
     FLAG("Rainbow Pride"), FLAG("Progress Pride"), FLAG("Transgender"), FLAG("Bisexual"),
     FLAG("Lesbian"), FLAG("Pansexual"), FLAG("Non-binary"), FLAG("Asexual"),
     FLAG("Aromantic"), FLAG("Genderfluid"), FLAG("Agender"), FLAG("Intersex"),
+    /* island-only wearables: owned only once found on the isle (names in island_items.h) */
+#define ISLE_ROW(id, slot, name, r, b, w, hint) { slot, 0, A_ISLE, 0, name },
+    ISLE_LIST(ISLE_ROW)
 };
+_Static_assert(IT_ISLE_0 == ISLE_FIRST, "island items are not where island_items.h says");
 _Static_assert(sizeof(items) / sizeof(items[0]) == N_ITEMS, "items table out of step with art.c");
 
 const struct food_def foods[N_FOOD] = {
@@ -68,7 +74,7 @@ const struct food_def foods[N_FOOD] = {
 };
 
 enum { K_STAGE, K_FEEDS, K_WASHES, K_SLEEPS, K_CATCH, K_PLAYS, K_COINS, K_BUYS, K_OWN, K_SONGS, K_STREAK,
-       K_BURROW, K_TUMBLE, K_LINES, K_DESIGNS };
+       K_BURROW, K_TUMBLE, K_LINES, K_DESIGNS, K_LIKES, K_FINDS };
 const struct ach_def achs[N_ACH] = {
     { "Hatched",         "Hatch",      "Hatch your egg",       K_STAGE, ST_BABY },
     { "Growing Up",      "Child",      "Reach child",          K_STAGE, ST_CHILD },
@@ -93,10 +99,24 @@ const struct ach_def achs[N_ACH] = {
     { "Tumble Star",     "Tumble 300", "Score 300 in Tumble",  K_TUMBLE, 300 },
     { "Leaf Cleaner",    "Lines 20",   "Clear 20 leaf lines",  K_LINES, 20 },
     { "Artist",          "Designs 3",  "Save 3 designs",       K_DESIGNS, 3 },
+    { "Island Friend",   "Isle 10",    "Like 10 isle places",  K_LIKES, 10 },
+    { "Treasure Hunter", "Find 3",     "Find 3 isle items",    K_FINDS, 3 },
 };
 
-bool own_has(int i) { return i >= 0 && i < N_ITEMS && (sv.owned[i >> 3] & (1 << (i & 7))); }
-void own_set(int i) { if (i >= 0 && i < N_ITEMS) sv.owned[i >> 3] |= 1 << (i & 7); }
+bool own_has(int i)
+{
+    if (i < 0 || i >= N_ITEMS)
+        return false;
+    return (i < 64 ? sv.owned[i >> 3] : sv.owned_hi[(i - 64) >> 3]) & (1 << (i & 7));
+}
+void own_set(int i)
+{
+    if (i >= 0 && i < N_ITEMS)
+        {
+        uint8_t *b = i < 64 ? &sv.owned[i >> 3] : &sv.owned_hi[(i - 64) >> 3];
+        *b |= 1 << (i & 7);
+    }
+}
 
 /* owned wearables and room items (the always-free flags do not count) */
 int own_count(void)
@@ -137,6 +157,8 @@ int ach_value(int a)
     case K_TUMBLE: return sv.tumble;
     case K_LINES: return sv.lines;
     case K_DESIGNS: return sv.designs;
+    case K_LIKES: return sv.likes > 999 ? 999 : sv.likes;
+    case K_FINDS: return sv.finds;
     }
     return 0;
 }
@@ -163,6 +185,8 @@ int ach_unlocks(int a)
 static void ach_award(int a)
 {
     sv.ach |= 1u << a;
+    if (a == A_ADULT)
+        pet_add_egg(rb->rand() % NSPECIES);        /* raising a pet to adult brings a new egg */
     for (int i = 0; i < N_ITEMS; i++)
         if (items[i].ach == a && items[i].price == 0)
             own_set(i);
@@ -253,11 +277,62 @@ static uint16_t crc_of(const struct wg_save *s)
     return (uint16_t)((b << 8) | a);
 }
 
+static void pet_store_active(void)
+{
+    struct pet_slot *p = &sv.pets[sv.active < ISLE_MAX_PETS ? sv.active : 0];
+    rb->strlcpy(p->name, sv.name, sizeof(p->name));
+    p->used = 1;
+    p->sleeping = sv.sleeping;
+    p->look = sv.look;
+    for (int k = 0; k < N_COUNT; k++)
+        p->need[k] = sv.need[k];
+    p->age_min = sv.age_min;
+}
+
+void pet_switch(int n)
+{
+    if (n < 0 || n >= ISLE_MAX_PETS || !sv.pets[n].used || n == sv.active)
+        return;
+    pet_store_active();
+    const struct pet_slot *p = &sv.pets[n];
+    rb->strlcpy(sv.name, p->name, sizeof(sv.name));
+    sv.sleeping = p->sleeping;
+    sv.look = p->look;
+    for (int k = 0; k < N_COUNT; k++)
+        sv.need[k] = p->need[k];
+    sv.age_min = p->age_min;
+    sv.active = n;
+}
+
+/* a new egg in a free slot; its animal is the given species */
+int pet_add_egg(int species)
+{
+    pet_store_active();
+    for (int i = 0; i < ISLE_MAX_PETS; i++) {
+        struct pet_slot *p = &sv.pets[i];
+        if (p->used)
+            continue;
+        rb->memset(p, 0, sizeof(*p));
+        p->used = 1;
+        rb->strlcpy(p->name, wg_default_name(species), sizeof(p->name));
+        p->look.species = species;
+        p->look.variant = rb->rand() % N_PALETTES;
+        p->look.eye = rb->rand() % N_EYES;
+        p->look.style = rb->rand() & 1;
+        for (int k = 0; k < N_COUNT; k++)
+            p->need[k] = 800;
+        sv.n_pets++;
+        return i;
+    }
+    return -1;
+}
+
 void pet_save(void)
 {
     uint32_t t = rtc_now();
     if (!sv.created)
         return;
+    pet_store_active();
     if (t)
         sv.last_time = t;
     sv.magic = SAVE_MAGIC;
@@ -383,6 +458,9 @@ struct wg_save_v2 {
     uint16_t pad3;
 };
 
+#define V4_SIZE 108                               /* bytes of a v4 save file */
+#define V4_COPY (offsetof(struct wg_save, designs) + 1)   /* v4 fields that v5 keeps in place */
+
 static void migrate_v3(const struct wg_save_v3 *o)
 {
     rb->memset(&sv, 0, sizeof(sv));
@@ -438,6 +516,8 @@ static void migrate_v2(const struct wg_save_v2 *o)
 /* after loading an older file: free items, and the badges its state already earns (no toasts) */
 static void migrated(void)
 {
+    sv.n_pets = 1;
+    sv.active = 0;
     for (int s = 0; s < N_WEAR_SLOTS; s++)
         if (sv.look.worn[s])
             own_set(sv.look.worn[s] - 1);
@@ -447,15 +527,15 @@ static void migrated(void)
 
 bool pet_load(void)
 {
-    static union { struct wg_save v4; struct wg_save_v3 v3; struct wg_save_v2 v2; struct wg_save_v1 v1; } u;
+    static union { struct wg_save v5; struct wg_save_v3 v3; struct wg_save_v2 v2; struct wg_save_v1 v1; } u;
     int fd = rb->open(SAVE_PATH, O_RDONLY);
     if (fd < 0)
         return false;
     ssize_t n = rb->read(fd, &u, sizeof(u));
     rb->close(fd);
-    if (n < 12 || u.v4.magic != SAVE_MAGIC)
+    if (n < 12 || u.v5.magic != SAVE_MAGIC)
         return false;
-    if (u.v4.version == 1 && n == (ssize_t)sizeof(u.v1) && u.v1.size == sizeof(u.v1)) {
+    if (u.v5.version == 1 && n == (ssize_t)sizeof(u.v1) && u.v1.size == sizeof(u.v1)) {
         uint16_t c = u.v1.crc;
         u.v1.crc = 0;
         if (crc_bytes(&u.v1, sizeof(u.v1) - 4) != c)
@@ -464,7 +544,7 @@ bool pet_load(void)
         migrated();
         return sv.created != 0;
     }
-    if (u.v4.version == 2 && n == (ssize_t)sizeof(u.v2) && u.v2.size == sizeof(u.v2)) {
+    if (u.v5.version == 2 && n == (ssize_t)sizeof(u.v2) && u.v2.size == sizeof(u.v2)) {
         uint16_t c = u.v2.crc;
         u.v2.crc = 0;
         if (crc_bytes(&u.v2, sizeof(u.v2) - 4) != c)
@@ -473,7 +553,7 @@ bool pet_load(void)
         migrated();
         return sv.created != 0;
     }
-    if (u.v4.version == 3 && n == (ssize_t)sizeof(u.v3) && u.v3.size == sizeof(u.v3)) {
+    if (u.v5.version == 3 && n == (ssize_t)sizeof(u.v3) && u.v3.size == sizeof(u.v3)) {
         uint16_t c = u.v3.crc;
         u.v3.crc = 0;
         if (crc_bytes(&u.v3, sizeof(u.v3) - 4) != c)
@@ -482,20 +562,34 @@ bool pet_load(void)
         migrated();
         return sv.created != 0;
     }
-    if (u.v4.version != SAVE_VERSION || n != (ssize_t)sizeof(u.v4) || u.v4.size != sizeof(u.v4))
+    if (u.v5.version == 4 && n == V4_SIZE) {          /* v4: the v5 fields are all new, the front is the same */
+        uint16_t c = *(uint16_t *)((uint8_t *)&u + V4_SIZE - 4);
+        *(uint16_t *)((uint8_t *)&u + V4_SIZE - 4) = 0;
+        if (crc_bytes(&u, V4_SIZE - 4) != c)
+            return false;
+        rb->memcpy(&sv, &u, V4_COPY);
+        rb->memset((uint8_t *)&sv + V4_COPY, 0, sizeof(sv) - V4_COPY);
+        sv.version = SAVE_VERSION;
+        sv.n_pets = 1;
+        grant_free();
+        return sv.created != 0 && sv.look.species < NSPECIES;
+    }
+    if (u.v5.version != SAVE_VERSION || n != (ssize_t)sizeof(u.v5) || u.v5.size != sizeof(u.v5))
         return false;
-    uint16_t c = u.v4.crc;
-    u.v4.crc = 0;
-    if (crc_of(&u.v4) != c)
+    uint16_t c = u.v5.crc;
+    u.v5.crc = 0;
+    if (crc_of(&u.v5) != c)
         return false;
-    u.v4.crc = c;
-    sv = u.v4;
+    u.v5.crc = c;
+    sv = u.v5;
     if (sv.look.species >= NSPECIES || sv.look.variant >= N_PALETTES || sv.look.eye >= N_EYES
         || sv.look.design > N_DESIGNS)
         return false;
     for (int s = 0; s < N_SLOTS; s++)
         if (sv.look.worn[s] > N_ITEMS)
             sv.look.worn[s] = 0;
+    if (sv.active >= ISLE_MAX_PETS || sv.n_pets < 1 || sv.n_pets > ISLE_MAX_PETS)
+        return false;
     grant_free();
     return sv.created != 0;
 }
@@ -515,6 +609,7 @@ void pet_new(const struct look *l, const char *name)
     sv.school_to = 15;
     rb->strlcpy(sv.name, name, sizeof(sv.name));
     sv.created = 1;
+    sv.n_pets = 1;
     sv.last_time = rtc_now();
     streak_update(sv.last_time);
 }
@@ -565,6 +660,16 @@ static void step_minute(uint32_t wall)
     if (school_at(wall))
         return;                                   /* needs and age wait */
     sv.age_min++;
+    for (int i = 0; i < ISLE_MAX_PETS; i++) {          /* the other pets: life at half speed */
+        struct pet_slot *p = &sv.pets[i];
+        if (i == sv.active || !p->used)
+            continue;
+        p->age_min++;
+        if (!(p->age_min & 1)) {
+            for (int k = 0; k < N_COUNT; k++)
+                p->need[k] = p->need[k] > 1 ? p->need[k] - 1 : 0;
+        }
+    }
     if (sv.sleeping) {
         pet_add(N_ENERGY, 6);
         pet_add(N_HUNGER, -1);
@@ -614,14 +719,16 @@ void pet_tick_session(void)
     }
 }
 
-int pet_stage(void)
+int pet_stage_of(uint32_t age_min)
 {
     int s = ST_EGG;
     for (int i = 0; i < 4; i++)
-        if (sv.age_min >= stage_at[i])
+        if (age_min >= stage_at[i])
             s = ST_BABY + i;
     return s;
 }
+
+int pet_stage(void) { return pet_stage_of(sv.age_min); }
 
 int pet_mood(void)
 {

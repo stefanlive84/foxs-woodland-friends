@@ -172,7 +172,7 @@ int plugin_load(const char *p, const void *param)
     (void)param;
     fprintf(stderr, "plugin_load %s\n", p);
     int fd = h_open("/.rockbox/woodland/result.txt", O_WRONLY | O_CREAT | O_TRUNC);
-    if (fd >= 0) { const char *r = "coins=12\nhappy=10\n"; write(fd, r, strlen(r)); close(fd); }
+    if (fd >= 0) { const char *r = getenv("WG_RESULT") ? getenv("WG_RESULT") : "coins=12\nhappy=10\n"; write(fd, r, strlen(r)); close(fd); }
     return 0;
 }
 

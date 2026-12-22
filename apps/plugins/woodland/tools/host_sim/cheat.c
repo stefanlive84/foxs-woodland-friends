@@ -32,6 +32,8 @@ void woodland_tools_tick(void)
         else if (!strcmp(tok, "lines")) sv.lines = v;
         else if (!strcmp(tok, "best")) sv.best_score = v;
         else if (!strcmp(tok, "streak")) sv.best_streak = sv.streak = v;
+        else if (!strcmp(tok, "egg")) { pet_add_egg(v); }
+        else if (!strcmp(tok, "grow")) { pet_add_egg(v); sv.pets[sv.n_pets ? 0 : 0].used = 1; for (int i = 0; i < 8; i++) if (sv.pets[i].used && i != sv.active) sv.pets[i].age_min = 9000; }
         else if (!strcmp(tok, "species")) sv.look.species = v;
         else if (!strcmp(tok, "variant")) sv.look.variant = v;
         else if (!strcmp(tok, "age")) sv.age_min = v;
