@@ -264,10 +264,13 @@ static inline void fwf_write_str(const char *path, const char *s)
     rb->close(fd);
 }
 
+/* The game's level counter, set by the game, reported for badges. */
+static int *fwf_level_ptr;
+
 /* Saves best score (best_NAME.txt) and writes result.txt. Returns the best. */
 static inline int fwf_finish(const char *name, int score)
 {
-    char p[48], b[48];
+    char p[48], b[96];
     int best, coins = score / 50, happy = 5 + score / 150;
     if (coins > 100) coins = 100;
     if (happy > 15) happy = 15;
@@ -278,7 +281,8 @@ static inline int fwf_finish(const char *name, int score)
         rb->snprintf(b, sizeof(b), "%d\n", best);
         fwf_write_str(p, b);
     }
-    rb->snprintf(b, sizeof(b), "coins=%d\nhappy=%d\n", coins, happy);
+    rb->snprintf(b, sizeof(b), "coins=%d\nhappy=%d\ngame=%s\nlevel=%d\nscore=%d\n",
+                 coins, happy, name, fwf_level_ptr ? *fwf_level_ptr : 0, score);
     fwf_write_str(SAVE_DIR "/result.txt", b);
     return best;
 }

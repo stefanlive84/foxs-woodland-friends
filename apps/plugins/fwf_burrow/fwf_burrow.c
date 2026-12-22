@@ -457,6 +457,7 @@ static void title_screen(void)
 
 enum plugin_status plugin_start(const void *param)
 {
+    fwf_level_ptr = &level;
     static const char *const items[] = { "Play", "How to play", "Quit" };
     int r, played = 0;
     (void)param;

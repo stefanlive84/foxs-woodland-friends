@@ -263,12 +263,15 @@ static void scan_slots(void)
 
 static void write_result(void)
 {
-    char b[48];
+    char b[64];
+    int nd = 0;
+    for (int i = 0; i < SLOTS; i++) nd += slot_ok[i];
     rb->mkdir("/.rockbox");
     rb->mkdir(WOOD_DIR);
     int fd = rb->open(RESULT_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd < 0) return;
-    int n = rb->snprintf(b, sizeof(b), "coins=0\nhappy=%d\n", saved_any ? 10 : 0);
+    int n = rb->snprintf(b, sizeof(b), "coins=0\nhappy=%d\ngame=studio\ndesigns=%d\n",
+                         saved_any ? 10 : 0, nd);
     rb->write(fd, b, n);
     rb->close(fd);
 }

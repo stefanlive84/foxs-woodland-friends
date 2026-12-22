@@ -568,7 +568,7 @@ static void game_over(void)
 
 static void write_result(void)
 {
-    char b[48];
+    char b[96];
     int coins = best_score / 50, happy = 5 + best_score / 100;
     if (coins > 100) coins = 100;
     if (happy > 15) happy = 15;
@@ -576,7 +576,8 @@ static void write_result(void)
     rb->mkdir(RESULT_DIR);
     int fd = rb->open(RESULT_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd < 0) return;
-    int n = rb->snprintf(b, sizeof(b), "coins=%d\nhappy=%d\n", coins, happy);
+    int n = rb->snprintf(b, sizeof(b), "coins=%d\nhappy=%d\ngame=tumble\nscore=%d\nlines=%d\n",
+                         coins, happy, best_score, cleared);
     rb->write(fd, b, n);
     rb->close(fd);
 }
