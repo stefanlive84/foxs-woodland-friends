@@ -3,7 +3,7 @@
 d=$(cd "$(dirname "$0")" && pwd); root=$(mktemp -d); mkdir -p "$3"
 cp ${FWF_ROOT_SEED:+$FWF_ROOT_SEED/. } /dev/null 2>/dev/null
 [ -n "$FWF_ROOT_SEED" ] && cp -r "$FWF_ROOT_SEED"/. "$root"/
-cd "$(dirname "$(find /home/steven/woodland-pet/src/rockbox-g2/fonts -name 08-Rockfont.bdf | head -1)")" && /tmp/fwf-sim-$1 "$2" "$3" "$root"
+cd "$(dirname "$(find "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/fonts" -name 08-Rockfont.bdf | head -1)")" && /tmp/fwf-sim-$1 "$2" "$3" "$root"
 python3 -I - "$3" <<'P'
 import sys, glob
 from PIL import Image

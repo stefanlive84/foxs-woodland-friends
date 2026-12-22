@@ -62,7 +62,7 @@ Pixel Studio designs `designs/d0.raw..d7.raw` (same format) appear as Look: My d
 customise and the wardrobe; a design replaces the body (no face overlay), wearables stay on top.
 
 ## Build (old plugin form, host preview only)
-    ln -sfn /home/steven/woodland-pet/src/rockbox-game /tmp/wg-src
+    ln -sfn "$PWD" /tmp/wg-src   # from the top of this source tree
     mkdir -p build-game && cd build-game
     /tmp/wg-src/tools/configure --no-ccache --target=yp3 --ram=1 --rbdir=/.rockbox --type=N \
         --compiler-prefix=<toolchain>/bin/arm-none-eabi-
