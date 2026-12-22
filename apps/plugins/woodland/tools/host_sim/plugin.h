@@ -125,7 +125,11 @@ struct plugin_api {
     int (*strncmp)(const char *, const char *, size_t);
     void *(*memcpy)(void *, const void *, size_t);
     void (*reset_poweroff_timer)(void);
+    int (*battery_level)(void);
+    bool (*charging_state)(void);
 };
+#define CHARGING_MONITOR 2
+#define CONFIG_CHARGING CHARGING_MONITOR
 int plugin_load(const char *path, const void *param);
 extern const struct plugin_api *rb;
 enum plugin_status plugin_start(const void *param);

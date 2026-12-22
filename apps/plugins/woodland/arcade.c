@@ -6,12 +6,18 @@
 
 #define FWF_DIR  "/.rockbox/rocks/games/fwf/"
 #define WG_DIR   "/.rockbox/woodland"
-#define N_GAMES  4
+#define N_GAMES  10
 
 static const struct { const char *file, *name; } games[N_GAMES] = {
     { "fwf_burrow.rock",  "Berry Burrow" },
     { "fwf_breaker.rock", "Leaf Breaker" },
     { "fwf_tumble.rock",  "Leaf Tumble" },
+    { "fwf_caterpillar.rock", "Caterpillar Patch" },
+    { "fwf_stumphop.rock",  "Stump Hop" },
+    { "fwf_pondhop.rock",   "Pond Hop" },
+    { "fwf_firefly.rock",   "Firefly Jar" },
+    { "fwf_dandelion.rock", "Dandelion Drift" },
+    { "fwf_tunnel.rock",    "Tunnel Trouble" },
     { "fwf_studio.rock",  "Pixel Studio" },
 };
 
@@ -181,7 +187,7 @@ void arcade_run(void)
                 continue;
             rb->strlcpy(it[n].text, games[i].name, sizeof(it[n].text));
             it[n].right[0] = 0;
-            it[n].icon = i == 3 ? IC_STAR : IC_BALL;
+            it[n].icon = i == N_GAMES - 1 ? IC_STAR : IC_BALL;
             idx[n++] = i;
         }
         if (!n) {

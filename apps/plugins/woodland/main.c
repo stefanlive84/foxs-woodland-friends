@@ -474,6 +474,47 @@ static void draw_pet_main(bool dancing)
     }
 }
 
+/* battery: 13x8 body + nub, fill by level; green/orange/red, pulses while charging */
+static bool batt_charging(void)
+{
+#if CONFIG_CHARGING >= CHARGING_MONITOR
+    return rb->charging_state();
+#elif CONFIG_CHARGING
+    return rb->charger_inserted();
+#else
+    return false;
+#endif
+}
+
+static void draw_battery(int x, int y)
+{
+    int lv = rb->battery_level();
+    if (lv < 0)
+        return;
+    if (lv > 100)
+        lv = 100;
+    bool chg = batt_charging();
+    if (chg)                                    /* fill grows on a loop while charging */
+        lv = lv + ((*rb->current_tick / (HZ / 2)) % 4) * 25 * (100 - lv) / 75;
+    if (lv > 100)
+        lv = 100;
+    fb_data c = lv > 50 ? gfx_rgb(0x3fa34d) : lv > 20 ? gfx_rgb(0xe8962e) : gfx_rgb(0xd83a3a);
+    gfx_rect(x, y, 13, 8, col_brown);
+    gfx_rect(x + 13, y + 2, 2, 4, col_brown);
+    gfx_rect(x + 1, y + 1, 11, 6, col_cream);
+    int w = (11 * lv + 50) / 100;
+    if (w < 1 && lv > 0)
+        w = 1;
+    if (w)
+        gfx_rect(x + 1, y + 1, w, 6, c);
+}
+
+static bool batt_low(void)
+{
+    int lv = rb->battery_level();
+    return lv >= 0 && lv <= 15 && !batt_charging();
+}
+
 static void draw_main_nu(int sel)
 {
     char buf[40];
@@ -483,13 +524,17 @@ static void draw_main_nu(int sel)
     gfx_room(sv.look.worn[SL_HANG], sv.look.worn[SL_FLOOR]);
     gfx_panel(2, 2, WG_W - 4, 18, col_cream);
     gfx_text(8, 7, sv.name, col_brown);
-    if (!playing)
-        gfx_text(8 + gfx_text_w(sv.name) + 8, 7, stage_name[st], col_orange);
     rb->snprintf(buf, sizeof(buf), "%d", sv.coins);
+    int coin_x = WG_W - 10 - gfx_text_w(buf) - 14;
+    int batt_x = coin_x - 18;                   /* battery sits left of the coins */
+    int stage_x = 8 + gfx_text_w(sv.name) + 6;
+    if (!playing && stage_x + gfx_text_w(stage_name[st]) < batt_x - 2)
+        gfx_text(stage_x, 7, stage_name[st], col_orange);
     gfx_text(WG_W - 8 - gfx_text_w(buf), 7, buf, col_brown);
-    gfx_icon(IC_COIN, WG_W - 10 - gfx_text_w(buf) - 14, 3);
+    gfx_icon(IC_COIN, coin_x, 3);
+    draw_battery(batt_x, 7);
     if (playing)
-        gfx_icon(IC_NOTE, WG_W - 10 - gfx_text_w(buf) - 14 - 20, 3);
+        gfx_icon(IC_NOTE, batt_x - 18, 3);
     draw_pet_main(dancing);
     if (sv.sleeping) {
         int ph = (*rb->current_tick / HZ) % 3;
@@ -499,6 +544,8 @@ static void draw_main_nu(int sel)
     const char *msg = NULL;
     if (*note && !TIME_AFTER(*rb->current_tick, note_until))
         msg = note;
+    else if (batt_low())
+        msg = "Low battery: charge me!";
     else if (st == ST_EGG)
         msg = "A warm egg...";
     else if (pet_school_now())

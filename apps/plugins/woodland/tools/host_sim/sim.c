@@ -177,13 +177,15 @@ int plugin_load(const char *p, const void *param)
 }
 
 static void h_rpt(void) {}
+static int h_batt(void) { return getenv("WG_BATT") ? atoi(getenv("WG_BATT")) : 80; }
+static bool h_chg(void) { return getenv("WG_CHG") != NULL; }
 static const struct plugin_api api = {
     h_update, h_setvp, h_font, h_mode, h_size, h_fg, h_puts, scrs, h_get, h_status, h_clear, h_dflt, h_sleep,
     &tick, h_time, h_mktime, h_mkdir, h_open, (int (*)(int))close, (ssize_t (*)(int, void *, size_t))read,
     (ssize_t (*)(int, const void *, size_t))write, memset, memmove, h_strlcpy, h_strlcat, strchr, strrchr, strcmp, strcasecmp,
     strlen, h_snprintf, srand, rand, qsort, h_opendir, closedir, readdir, h_dinfo, &gset, &gstat, h_vmin, h_vmax, h_sset,
     h_astat, h_astop, h_apause, h_aresume, h_anext, h_aprev, h_acur, h_plcur, h_pltrack, h_plamount, h_plclear,
-    h_plcreate, h_ctxc, h_ctxr, h_plins, h_plshuf, h_plstart, h_fexists, h_remove, atoi, strncmp, memcpy, h_rpt };
+    h_plcreate, h_ctxc, h_ctxr, h_plins, h_plshuf, h_plstart, h_fexists, h_remove, atoi, strncmp, memcpy, h_rpt, h_batt, h_chg };
 const struct plugin_api *rb = &api;
 
 int main(int argc, char **argv)
