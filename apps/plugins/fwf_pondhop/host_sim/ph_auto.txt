@@ -1,0 +1,5 @@
+K 30 OK
+S 1500 a_mid
+S 2300 b_clear
+S 2600 c_next
+S 3500 d_mid

@@ -262,17 +262,37 @@ static void compose(const struct look *l, int face, bool egg)
         layer(&wg_body[sp][l->style & 1], pal, 0, 0);
         marks(l->mark, pal[2], pal[11]);
     }
-    static const uint8_t order[N_SLOTS] = { SL_OUTFIT, SL_NECK, SL_FACE, SL_HEAD, SL_HELD };
-    for (int k = 0; k < N_SLOTS; k++) {
+    static const uint8_t order[N_WEAR_SLOTS] = { SL_OUTFIT, SL_NECK, SL_FACE, SL_HEAD, SL_HELD };
+    for (int k = 0; k < N_WEAR_SLOTS; k++) {
         if (order[k] == SL_FACE && !custom) {
             layer(&wg_face[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
             if (wg_face_mouth[sp])
                 layer(&wg_mouth[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
         }
         int w = l->worn[order[k]];
-        if (w)
-            layer(&wg_item[w - 1], item_pal, wg_item_at[sp][w - 1][0], wg_item_at[sp][w - 1][1]);
+        if (!w)
+            continue;
+        int i = w - 1;
+        if (i >= IT_FLAG0) {                              /* pride flag: own colours, 2-frame wave */
+            int f = i - IT_FLAG0;
+            fb_data fp[16];
+            for (int c = 0; c < 16; c++)
+                fp[c] = gfx_rgb(wg_flag_pal[f][c]);
+            layer(((*rb->current_tick / (HZ / 3)) & 1) ? &wg_flag_b[f] : &wg_item[i], fp,
+                  wg_item_at[sp][i][0], wg_item_at[sp][i][1]);
+        } else {
+            layer(&wg_item[i], item_pal, wg_item_at[sp][i][0], wg_item_at[sp][i][1]);
+        }
     }
+}
+
+/* room decorations (item + 1, 0 = none) drawn on the screen behind the pet */
+void gfx_room(int hang, int floor)
+{
+    int w[2] = { hang, floor };
+    for (int k = 0; k < 2; k++)
+        if (w[k] > 0 && w[k] <= N_ITEMS)
+            gfx_img(&wg_item[w[k] - 1], item_pal, wg_room_at[w[k] - 1][0], wg_room_at[w[k] - 1][1]);
 }
 
 void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg)

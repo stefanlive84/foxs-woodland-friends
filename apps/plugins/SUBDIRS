@@ -146,6 +146,9 @@ fwf_burrow
 fwf_breaker
 fwf_tumble
 fwf_studio
+fwf_caterpillar
+fwf_stumphop
+fwf_pondhop
 #endif
 ebt
 rumblo

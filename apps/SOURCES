@@ -24,6 +24,9 @@ plugins/woodland/minigame.c
 plugins/woodland/music.c
 plugins/woodland/arcade.c
 plugins/woodland/art.c
+woodland_tools/tools.c
+woodland_tools/tools_time.c
+woodland_tools/tools_text.c
 #endif
 #ifdef HAVE_SHARED_CODEC_PLUGIN_BUFFER
 module_arena.c

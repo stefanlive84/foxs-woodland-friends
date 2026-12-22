@@ -308,3 +308,29 @@ void music_room(void)
         }
     }
 }
+
+/* counts a song once it has played for 10 s (a new title, so repeat-one does not farm badges) */
+void music_poll(void)
+{
+    static uint32_t counted;
+    int st = rb->audio_status();
+    if (!(st & AUDIO_STATUS_PLAY) || (st & AUDIO_STATUS_PAUSE))
+        return;
+    struct mp3entry *id = rb->audio_current_track();
+    if (!id)
+        return;
+    if (id->elapsed < 2000) {
+        counted = 0;
+        return;
+    }
+    if (id->elapsed < 10000)
+        return;
+    uint32_t h = 2166136261u;
+    for (const char *p = id->path; *p; p++)
+        h = (h ^ (uint8_t)*p) * 16777619u;
+    if (h && h != counted) {
+        counted = h;
+        if (sv.songs < 65535)
+            sv.songs++;
+    }
+}

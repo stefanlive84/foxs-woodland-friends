@@ -76,3 +76,13 @@ Install as `/.rockbox/rocks/games/woodland.rock`.
     WG_FONT=<tree>/fonts/08-Rockfont.bdf /tmp/wg-sim script.txt OUTDIR SAVEROOT
 Script lines: `K tick OK|UP|DOWN|LEFT|RIGHT|BACK|MENU`, `H tick L|R|N` (held), `S tick name` (snapshot).
 `WG_NOW=<unix secs>` sets the fake clock (use it to test offline catch-up).
+
+## Round 4: badges, bigger shop, flags, Tools hooks
+
+- Shop: 8 categories (Food, Outfits, Head, Neck, Face, Held, Flags, Room), 37 items + 5 buyable foods + 12 free pride flags. Everything is listed; locked rows show a padlock and a short condition, the full condition is shown above the list.
+- Badges: 23 achievements (More > Badges, progress like 12/50). A toast shows "Badge earned: ... New item in the shop!". Counters live in the v4 save (v1-v3 saves migrate; badges the pet already earns are granted silently, owned items stay owned).
+- Room items (Hang, Floor slots) are drawn behind the pet on the main screen.
+- Flags (Held slot, free): Rainbow, Progress, Trans, Bi, Lesbian, Pansexual, Non-binary, Asexual, Aromantic, Genderfluid, Agender, Intersex; 2-frame wave.
+- result.txt keys the arcade games may write (unknown keys ignored): `coins` (0..500), `happy` (0..30), `game` (burrow|breaker|tumble|studio), `level` (burrow level), `score` (tumble score), `lines` (leaf lines cleared this run), `designs` (designs saved).
+- Tools hooks: `woodland_tools_menu/tick/keep_awake` (apps/woodland_tools). tools_stub.c has weak stubs for the host preview only; it is not in apps/SOURCES.
+- Host preview: tools/host_sim/cheat.c (env WG_CHEAT) patches the loaded pet for screenshots.

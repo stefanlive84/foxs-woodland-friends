@@ -388,24 +388,216 @@ def wand():
     for k in range(10): c.tri((5, 4.5), pts[k], pts[(k + 1) % 10], 9)
     c.outline(); return c
 
-# (art name, slot, factory) in global order
+def star(c, cx, cy, ro, ri, col):
+    pts = [(cx + (ro if k % 2 == 0 else ri) * math.cos(math.radians(-90 + k * 36)),
+            cy + (ro if k % 2 == 0 else ri) * math.sin(math.radians(-90 + k * 36))) for k in range(10)]
+    for k in range(10): c.tri((cx, cy), pts[k], pts[(k + 1) % 10], col)
+
+def jumper():
+    c = Cv(14, 9); c.ell(7, 4.5, 6.5, 4, 13); c.rect(0, 2, 13, 2, 6); c.rect(0, 5, 13, 5, 6)
+    c.rect(3, 0, 10, 0, 12); c.shade(13, 7); c.outline(); return c
+def dress():
+    c = Cv(16, 11); c.ell(8, 3, 5, 3, 8); c.tri((3, 4), (13, 4), (15, 10), 8); c.tri((3, 4), (15, 10), (1, 10), 8)
+    c.rect(4, 4, 11, 4, 2); c.put(8, 4, 12)
+    for (x, y) in ((4, 8), (8, 7), (11, 9), (6, 9)): c.put(x, y, 12)
+    c.outline(); return c
+def raincoat():
+    c = Cv(14, 10); c.ell(7, 5, 6.5, 4.5, 9); c.rect(2, 0, 11, 1, 14)
+    for y in (3, 5, 7): c.put(7, y, 10)
+    c.shade(9, 14); c.outline(); return c
+def leafcollar():
+    c = Cv(18, 7)
+    for k in range(6):
+        cx = 2.5 + k * 2.6; cy = 2.5 + 1.2 * math.sin(math.pi * k / 5)
+        c.ell(cx, cy, 2.0, 1.5, 4 if k % 2 == 0 else 5)
+    c.outline(); return c
+def crown():
+    c = Cv(14, 9); c.rect(1, 4, 12, 8, 14); c.tri((1, 4), (3, 0), (5, 4), 14); c.tri((5, 4), (7, 0), (9, 4), 14)
+    c.tri((9, 4), (11, 0), (13, 4), 14); c.put(3, 6, 6); c.put(6, 6, 2); c.put(9, 6, 8); c.rect(1, 7, 12, 7, 9)
+    c.outline(); return c
+def bobble():
+    c = Cv(18, 11); c.ell(9, 7, 8.5, 4, 2); c.rect(0, 8, 17, 10, 12)
+    for x in range(1, 17, 2): c.put(x, 9, 13)
+    c.ell(9, 2.2, 2.6, 2.6, 12); c.outline(); return c
+def mushhat():
+    c = Cv(20, 10); c.ell(10, 6, 9.5, 4.2, 2); c.rect(0, 7, 19, 9, 0)
+    for (x, y) in ((5, 4), (10, 2), (15, 4), (8, 6)): c.put(x, y, 12); c.put(x + 1, y, 12)
+    c.shade(2, 3); c.outline(); return c
+def roundshades():
+    c = Cv(24, 9)
+    for cx in (6, 18):
+        c.ell(cx, 4.5, 5.2, 4.2, 1); c.ell(cx, 4.5, 4.2, 3.2, 7); c.put(int(cx) - 2, 3, 13)
+    c.rect(11, 3, 12, 3, 1); c.put(0, 3, 1); c.put(23, 3, 1)
+    return c
+def starshades():
+    c = Cv(24, 11)
+    for cx in (6, 18): star(c, cx, 5.4, 5.6, 2.6, 9)
+    c.rect(11, 4, 12, 4, 14); c.outline(); return c
+def balloon():
+    c = Cv(10, 26); c.ell(5, 5, 4.4, 5, 2); c.put(3, 3, 12); c.tri((4, 9.5), (6, 9.5), (5, 11.5), 3)
+    for y in range(12, 26): c.put(5 + (1 if (y // 3) % 2 else 0), y, 1)
+    c.outline(); return c
+def pennant():
+    c = Cv(12, 20); c.rect(1, 0, 1, 19, 10); c.tri((2, 1), (11, 4.5), (2, 8), 9); c.put(4, 4, 2); c.outline(); return c
+
+def bunting():
+    c = Cv(124, 14)
+    cols = (2, 9, 6, 8, 4)
+    for x in range(124):
+        y = int(1 + 2.5 * math.sin(math.pi * x / 123))
+        c.put(x, y, 1)
+    for k in range(10):
+        cx = 7 + k * 11.4; ys = int(2 + 2.5 * math.sin(math.pi * cx / 123))
+        c.tri((cx - 4, ys), (cx + 4, ys), (cx, ys + 8), cols[k % 5])
+    return c
+def fairy():
+    c = Cv(124, 12)
+    for x in range(124): c.put(x, int(1 + 3 * math.sin(math.pi * x / 123)), 1)
+    cols = (9, 8, 13, 2)
+    for k in range(11):
+        cx = 6 + k * 11; cy = 2 + 3 * math.sin(math.pi * cx / 123)
+        c.ell(cx, cy + 3, 2.2, 2.6, cols[k % 4]); c.put(int(cx) - 1, int(cy) + 2, 12)
+    return c
+def starmobile():
+    c = Cv(34, 38); c.rect(2, 0, 31, 0, 10)
+    for (x, ln, r, col) in ((4, 10, 4.2, 9), (17, 22, 5.4, 12), (29, 15, 3.6, 8)):
+        for y in range(1, ln): c.put(x, y, 1)
+        star(c, x, ln + r, r, r * .45, col)
+    c.outline(); return c
+def lantern():
+    c = Cv(18, 28); c.rect(8, 0, 9, 5, 1); c.ell(9, 15, 8, 8.4, 2); c.rect(5, 6, 12, 7, 10); c.rect(5, 22, 12, 23, 10)
+    for x in (5, 9, 13): c.rect(x, 8, x, 21, 3)
+    c.ell(7, 11, 1.4, 2.4, 9); c.rect(8, 24, 9, 27, 9); c.outline(); return c
+def moonsign():
+    c = Cv(26, 26); c.rect(5, 0, 6, 4, 1); c.rect(19, 0, 20, 4, 1); c.ell(13, 15, 12, 9.6, 10)
+    c.ell(13, 15, 10.4, 8, 11); c.ell(12, 15, 5.4, 5.4, 9); c.ell(15, 13.6, 4.6, 4.6, 11)
+    star(c, 19, 11, 2.6, 1.2, 12); c.outline(); return c
+def rug():
+    c = Cv(56, 12); c.ell(28, 6, 27.4, 5.4, 2); c.ell(28, 6, 23, 4.4, 12); c.ell(28, 6, 19.5, 3.6, 8)
+    for x in range(6, 51, 5): c.put(x, 6, 2)
+    c.outline(); return c
+def stool():
+    c = Cv(22, 22); c.ell(11, 15, 4.6, 6.6, 12); c.ell(11, 8, 10.4, 6.4, 2); c.rect(0, 9, 21, 11, 0)
+    c.ell(11, 11.4, 7, 1.4, 12); c.rect(6, 12, 16, 14, 12)
+    for (x, y) in ((5, 5), (11, 3), (16, 6)): c.ell(x, y, 1.4, 1.4, 12)
+    c.shade(2, 3); c.outline(); return c
+def plant():
+    c = Cv(18, 30)
+    c.ell(9, 10, 3, 8, 4); c.ell(4, 14, 2.4, 6, 5); c.ell(14, 14, 2.4, 6, 4); c.ell(9, 3, 2, 2, 8)
+    c.rect(3, 20, 14, 28, 10); c.rect(2, 18, 15, 20, 11); c.rect(3, 26, 14, 28, 3)
+    c.shade(4, 5); c.outline(); return c
+def bench():
+    c = Cv(36, 18); c.rect(2, 3, 33, 11, 11); c.ell(2, 7, 2.2, 4.6, 10); c.ell(33, 7, 2.2, 4.6, 10)
+    c.rect(4, 12, 7, 16, 10); c.rect(28, 12, 31, 16, 10); c.rect(2, 3, 33, 4, 10)
+    for x in (10, 18, 25): c.put(x, 7, 10); c.put(x + 1, 7, 10)
+    c.outline(); return c
+def teatable():
+    c = Cv(26, 22); c.ell(13, 8, 12, 3.4, 11); c.rect(11, 9, 14, 18, 10); c.ell(13, 19, 7, 2.4, 10)
+    c.ell(9, 4.4, 3.4, 2.8, 13); c.rect(6, 1, 8, 1, 13); c.put(12, 3, 13); c.put(13, 2, 13)
+    c.ell(18, 5.6, 2, 1.6, 12); c.outline(); return c
+
+
+# ---- pride flags (held, free): own 16-colour palette each; 12x8 cloth + 2 px stick, 2-frame wave
+RB = ["#e40303", "#ff8c00", "#ffed00", "#008026", "#004dff", "#750787"]
+FLAGS = [  # (art name, shown name, [(colour, weight)], special)
+    ("rainbow", "Rainbow Pride", [(c, 1) for c in RB], None),
+    ("progress", "Progress Pride", [(c, 1) for c in RB], "chevron"),
+    ("trans", "Transgender", [("#5bcefa", 1), ("#f5a9b8", 1), ("#ffffff", 1), ("#f5a9b8", 1), ("#5bcefa", 1)], None),
+    ("bi", "Bisexual", [("#d60270", 2), ("#9b4f96", 1), ("#0038a8", 2)], None),
+    ("lesbian", "Lesbian", [("#d52d00", 1), ("#ff9a56", 1), ("#ffffff", 1), ("#d362a4", 1), ("#a30262", 1)], None),
+    ("pan", "Pansexual", [("#ff218c", 1), ("#ffd800", 1), ("#21b1ff", 1)], None),
+    ("nonbinary", "Non-binary", [("#fcf434", 1), ("#ffffff", 1), ("#9c59d1", 1), ("#2c2c2c", 1)], None),
+    ("ace", "Asexual", [("#000000", 1), ("#a3a3a3", 1), ("#ffffff", 1), ("#800080", 1)], None),
+    ("aro", "Aromantic", [("#3da542", 1), ("#a7d379", 1), ("#ffffff", 1), ("#a9a9a9", 1), ("#000000", 1)], None),
+    ("genderfluid", "Genderfluid", [("#ff75a2", 1), ("#ffffff", 1), ("#be18d6", 1), ("#000000", 1), ("#333ebd", 1)], None),
+    ("agender", "Agender", [("#000000", 1), ("#bcc4c7", 1), ("#ffffff", 1), ("#b7f684", 1), ("#ffffff", 1), ("#bcc4c7", 1), ("#000000", 1)], None),
+    ("intersex", "Intersex", [("#ffd800", 1)], "ring"),
+]
+CHEV = ["#000000", "#784f17", "#5bcefa", "#f5a9b8", "#ffffff"]   # outermost to innermost
+FW, FH = 12, 8
+FLAG_PAL = []
+
+def flag_cloth(i):
+    """the 12x8 cloth as a grid of (colour string); returns list of rows"""
+    nm, _, stripes, special = FLAGS[i]
+    tot = sum(w for _, w in stripes)
+    rows = []
+    for r in range(FH):
+        t = (r + 0.5) * tot / FH; acc = 0; col = stripes[-1][0]
+        for c, w in stripes:
+            acc += w
+            if t < acc: col = c; break
+        rows.append([col] * FW)
+    if special == "chevron":
+        for r in range(FH):
+            for x in range(FW):
+                u = 6.2 - (x + abs(r - 3.5) * 0.8)    # depth into the arrow, 1.2 px per colour
+                if u > 0 and int(u / 1.2) <= 4: rows[r][x] = CHEV[int(u / 1.2)]
+    if special == "ring":
+        for r in range(FH):
+            for x in range(FW):
+                d = math.hypot(x + .5 - 6, r + .5 - 4)
+                if 2.0 < d <= 3.5: rows[r][x] = "#7a00ac"
+    return rows
+
+def flag_cv(i, frame):
+    rows = flag_cloth(i)
+    cols = []
+    for r in rows:
+        for c in r:
+            if c not in cols: cols.append(c)
+    assert len(cols) <= 13, (FLAGS[i][0], len(cols))
+    pal = [(0, 0, 0), OUT] + [rgb(c) for c in cols]
+    pal += [(0, 0, 0)] * (15 - len(pal)) + [rgb("#c08850")]
+    ix = {c: n + 2 for n, c in enumerate(cols)}
+    cl = Cv(16, 12)
+    for x in range(FW):
+        ph = x if frame == 0 else x + 4
+        off = 1 if (ph % 8) in (3, 4, 5, 6) else 0          # gentle travelling wave
+        for r in range(FH): cl.put(1 + x, 1 + r + off, ix[rows[r][x]])
+    cl.outline(1)
+    c = Cv(16, 22)
+    for y in range(12):
+        for x in range(16): c.put(x, y, cl.get(x, y))
+    c.rect(14, 0, 15, 21, 15)
+    return c, pal
+
+def _mk_flag(i, frame):
+    def f():
+        cv, pal = flag_cv(i, frame)
+        if frame == 0: FLAG_PAL.append(pal)
+        return cv
+    return f
+
+# (art name, slot, factory) in global order: the first 16 keep their numbers (old saves)
+# slots: 0 outfit, 1 neck, 2 head, 3 face, 4 held, 5 room hanging, 6 room floor
 ITEMS = [("tunic", 0, tunic), ("overalls", 0, overalls),
          ("scarf", 1, scarf), ("bandana", 1, bandana), ("bell", 1, bell), ("bowtie", 1, bowtie),
          ("flowers", 2, flowers), ("acornhat", 2, acornhat), ("bow", 2, bow), ("beret", 2, beret), ("phones", 2, phones),
          ("glasses", 3, glasses), ("heartshades", 3, heartshades),
-         ("bag", 4, bag), ("umbrella", 4, umbrella), ("wand", 4, wand)]
+         ("bag", 4, bag), ("umbrella", 4, umbrella), ("wand", 4, wand),
+         ("jumper", 0, jumper), ("dress", 0, dress), ("raincoat", 0, raincoat), ("leafcollar", 1, leafcollar),
+         ("crown", 2, crown), ("bobble", 2, bobble), ("mushhat", 2, mushhat),
+         ("roundshades", 3, roundshades), ("starshades", 3, starshades), ("balloon", 4, balloon), ("pennant", 4, pennant),
+         ("bunting", 5, bunting), ("fairy", 5, fairy), ("starmobile", 5, starmobile), ("lantern", 5, lantern), ("moonsign", 5, moonsign),
+         ("rug", 6, rug), ("stool", 6, stool), ("plant", 6, plant), ("bench", 6, bench), ("teatable", 6, teatable)]
+ITEMS += [("flag_" + f[0], 4, _mk_flag(k, 0)) for k, f in enumerate(FLAGS)]
+ROOM_AT = {"bunting": (2, 22), "fairy": (2, 22), "starmobile": (90, 22), "lantern": (104, 22), "moonsign": (98, 22),
+           "rug": (36, 93), "stool": (6, 80), "plant": (104, 72), "bench": (4, 86), "teatable": (98, 80)}
 
 def item_anchor(name, w, h, g):
     cx = 16 - w // 2
     ht, ch, ey, bt = g["head_top"], g["chin"], g["eye_cy"], g["body_top"]
-    t = {"tunic": (cx, bt), "overalls": (cx, bt),
-         "scarf": (cx, ch - 1), "bandana": (cx, ch - 2), "bell": (cx, ch - 1), "bowtie": (cx, ch),
+    t = {"tunic": (cx, bt), "overalls": (cx, bt), "jumper": (cx, bt), "dress": (cx, bt - 1), "raincoat": (cx, bt - 1),
+         "scarf": (cx, ch - 1), "bandana": (cx, ch - 2), "bell": (cx, ch - 1), "bowtie": (cx, ch), "leafcollar": (cx, ch - 1),
          "flowers": (cx, ht - 3), "acornhat": (cx, ht - 5), "bow": (18, ht - 4), "beret": (7, ht - 4), "phones": (cx, ht - 1),
+         "crown": (cx, ht - 5), "bobble": (cx, ht - 7), "mushhat": (cx, ht - 6),
          "glasses": (4, int(round(ey - 4.5))), "heartshades": (4, int(round(ey - 4.5))),
-         "bag": (10, bt), "umbrella": (10, 0), "wand": (23, 13)}[name]
+         "roundshades": (4, int(round(ey - 4.5))), "starshades": (4, int(round(ey - 5))),
+         "bag": (10, bt), **{"flag_" + f[0]: (16, 17) for f in FLAGS}, "umbrella": (10, 0), "wand": (23, 13), "balloon": (22, 0), "pennant": (23, 10)}.get(name, (0, 0))
     x, y = t
+    if name.startswith("flag_"): return x, y        # the stick may run off the bottom of the 32x32
     return max(-8, min(32 - 1, x)), max(0, min(32 - h, y))
-
 
 # ---------------------------------------------------------------- icons 16x16
 def ic_apple():
@@ -453,9 +645,19 @@ def ic_note():
     c = Cv(16, 16); c.ell(5.5, 11.5, 3.4, 2.8, 14); c.rect(8, 2, 9, 11, 14); c.tri((9, 2), (14, 4), (9, 7), 14); c.put(4, 10, 12); c.outline(); return c
 def ic_back():
     c = Cv(16, 16); c.tri((11, 2), (11, 14), (3, 8), 9); c.outline(); return c
+def ic_lock():
+    c = Cv(16, 16); c.ell(8, 5.4, 3.6, 3.8, 15); c.ell(8, 6, 2.0, 2.4, 0); c.rect(3, 7, 12, 14, 14); c.rect(3, 7, 12, 8, 9)
+    c.put(8, 10, 10); c.put(8, 11, 10); c.outline(); return c
+def ic_cup():
+    c = Cv(16, 16); c.rect(4, 2, 11, 7, 9); c.ell(8, 7, 4, 3.6, 9); c.rect(7, 9, 8, 11, 9); c.rect(4, 12, 11, 14, 14)
+    c.rect(1, 3, 2, 5, 9); c.rect(13, 3, 14, 5, 9); c.put(6, 4, 12); c.outline(); return c
+def ic_tool():
+    c = Cv(16, 16)
+    for t in range(0, 9): c.rect(3 + t, 12 - t, 4 + t, 13 - t, 15)
+    c.ell(11, 5, 3.6, 3.6, 13); c.ell(12, 4, 1.6, 1.6, 0); c.outline(); return c
 ICONS = [("apple", ic_apple), ("ball", ic_ball), ("moon", ic_moon), ("drop", ic_drop), ("bag", ic_bag),
          ("heart", ic_heart), ("bolt", ic_bolt), ("coin", ic_coin), ("acorn", ic_acorn), ("mush", ic_mush),
-         ("jar", ic_jar), ("star", ic_star), ("note", ic_note), ("back", ic_back)]
+         ("jar", ic_jar), ("star", ic_star), ("note", ic_note), ("back", ic_back), ("lock", ic_lock), ("cup", ic_cup), ("tool", ic_tool)]
 
 
 # ---------------------------------------------------------------- output
@@ -472,13 +674,15 @@ def main(outdir):
          "struct wg_img { uint8_t w, h; const uint8_t *d; };", "",
          "enum { " + ", ".join("SP_" + s[0].upper() for s in SPECIES) + ", NSPECIES };",
          "enum { FACE_NEUTRAL, FACE_HAPPY, FACE_SAD, FACE_SLEEP, FACE_EAT, FACE_BLINK, FACE_SULK, NFACES };",
-         "enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, IC_NOTE, IC_BACK, NICONS };",
+         "enum { IC_APPLE, IC_BALL, IC_MOON, IC_DROP, IC_BAG, IC_HEART, IC_BOLT, IC_COIN, IC_ACORN, IC_MUSH, IC_JAR, IC_STAR, IC_NOTE, IC_BACK, IC_LOCK, IC_CUP, IC_TOOL, NICONS };",
          "enum { " + ", ".join("IT_" + n.upper() for n, _, _ in ITEMS) + ", N_ITEMS };",
+         "#define N_FLAGS %d" % len(FLAGS), "#define IT_FLAG0 IT_FLAG_RAINBOW",
+         "extern const struct wg_img wg_flag_b[N_FLAGS]; extern const uint32_t wg_flag_pal[N_FLAGS][16]; extern const char *const wg_flag_name[N_FLAGS];",
          "#define N_PALETTES 8", "#define N_EYES 5", "",
          "extern const struct wg_img wg_body[NSPECIES][2], wg_egg, wg_face[NFACES], wg_mouth[NFACES], wg_item[N_ITEMS], wg_icon[NICONS], wg_logo;",
          "extern const uint32_t wg_pal4[NSPECIES][N_PALETTES][4], wg_eye[N_EYES], wg_item_pal[16], wg_logo_pal[16];",
          "extern const int8_t wg_face_at[NSPECIES][2], wg_item_at[NSPECIES][N_ITEMS][2];",
-         "extern const uint8_t wg_face_mouth[NSPECIES], wg_item_slot[N_ITEMS];",
+         "extern const uint8_t wg_face_mouth[NSPECIES], wg_item_slot[N_ITEMS], wg_room_at[N_ITEMS][2];",
          "extern const char *const wg_sp_name[NSPECIES], *const wg_sp_desc[NSPECIES], *const wg_sp_style[NSPECIES], *const wg_sp_style_name[NSPECIES][2];",
          ]
     c = ["/* generated by tools/gen_art.py: do not edit */", '#include "art.h"', ""]
@@ -496,12 +700,18 @@ def main(outdir):
     items = []
     for i, (n, slot, fn) in enumerate(ITEMS):
         cv = fn(); items.append(cv); c.append(arr("item%d" % i, cv.pack()))
+    fb = []
+    for k in range(len(FLAGS)):
+        cv, _p = flag_cv(k, 1); fb.append(cv); c.append(arr("flagb%d" % k, cv.pack()))
     for i, (n, fn) in enumerate(ICONS): c.append(arr("icon%d" % i, fn().pack()))
     c.append("const struct wg_img wg_body[NSPECIES][2] = {" + ", ".join("{{32, 32, body%d_0}, {32, 32, body%d_1}}" % (i, i) for i in range(ns)) + "};")
     c.append("const struct wg_img wg_egg = {32, 32, egg0};")
     c.append("const struct wg_img wg_face[NFACES] = {" + ", ".join("{24, 12, face%d}" % i for i in range(len(fl))) + "};")
     c.append("const struct wg_img wg_mouth[NFACES] = {" + ", ".join("{24, 12, mouth%d}" % i for i in range(len(fl))) + "};")
     c.append("const struct wg_img wg_item[N_ITEMS] = {" + ", ".join("{%d, %d, item%d}" % (o.w, o.h, i) for i, o in enumerate(items)) + "};")
+    c.append("const struct wg_img wg_flag_b[N_FLAGS] = {" + ", ".join("{16, 22, flagb%d}" % k for k in range(len(FLAGS))) + "};")
+    c.append("const uint32_t wg_flag_pal[N_FLAGS][16] = {" + ",\n  ".join("{" + ", ".join(c24(x) for x in p) + "}" for p in FLAG_PAL) + "};")
+    c.append("const char *const wg_flag_name[N_FLAGS] = {" + ", ".join(q(f[1]) for f in FLAGS) + "};")
     c.append("const struct wg_img wg_icon[NICONS] = {" + ", ".join("{16, 16, icon%d}" % i for i in range(len(ICONS))) + "};")
     c.append("const uint8_t wg_item_slot[N_ITEMS] = {" + ", ".join(str(s) for _, s, _ in ITEMS) + "};")
     c.append("const uint32_t wg_pal4[NSPECIES][N_PALETTES][4] = {")
@@ -518,6 +728,7 @@ def main(outdir):
     for si in range(ns):
         rows.append("{" + ", ".join("{%d, %d}" % item_anchor(n, items[i].w, items[i].h, geoms[si]) for i, (n, _, _) in enumerate(ITEMS)) + "}")
     c.append("const int8_t wg_item_at[NSPECIES][N_ITEMS][2] = {\n  " + ",\n  ".join(rows) + "};")
+    c.append("const uint8_t wg_room_at[N_ITEMS][2] = {" + ", ".join("{%d, %d}" % ROOM_AT.get(n, (0, 0)) for n, _, _ in ITEMS) + "};")
     c.append("const char *const wg_sp_name[NSPECIES] = {" + ", ".join(q(s[2]) for s in SPECIES) + "};")
     c.append("const char *const wg_sp_desc[NSPECIES] = {" + ", ".join(q(s[3]) for s in SPECIES) + "};")
     c.append("const char *const wg_sp_style[NSPECIES] = {" + ", ".join(q(s[4]) for s in SPECIES) + "};")

@@ -124,6 +124,7 @@ struct plugin_api {
     int (*atoi)(const char *);
     int (*strncmp)(const char *, const char *, size_t);
     void *(*memcpy)(void *, const void *, size_t);
+    void (*reset_poweroff_timer)(void);
 };
 int plugin_load(const char *path, const void *param);
 extern const struct plugin_api *rb;

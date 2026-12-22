@@ -271,6 +271,9 @@ fwf_burrow,games/fwf
 fwf_breaker,games/fwf
 fwf_tumble,games/fwf
 fwf_studio,games/fwf
+fwf_caterpillar,games/fwf
+fwf_stumphop,games/fwf
+fwf_pondhop,games/fwf
 ebt,apps
 rumblo,games
 tanks,games

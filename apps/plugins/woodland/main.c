@@ -6,8 +6,9 @@
 
 /* ------------------------------------------------------------------ input */
 
-static long last_autosave;
+static long last_autosave, next_tools;
 static int held_mask;
+static bool in_tools, want_usb;
 
 static void save_cb(void *p)
 {
@@ -26,6 +27,15 @@ int wg_key(int timeout)
     if (st & BUTTON_LEFT) held_mask |= 1;
     if (st & BUTTON_RIGHT) held_mask |= 2;
     pet_tick_session();
+    music_poll();
+    if (!in_tools && TIME_AFTER(*rb->current_tick, next_tools)) {
+        in_tools = true;                          /* the tools may draw and wait: no re-entry */
+        next_tools = *rb->current_tick + HZ / 4;
+        woodland_tools_tick();
+        if (woodland_tools_keep_awake())
+            rb->reset_poweroff_timer();           /* an alarm or timer must not be switched off by idling */
+        in_tools = false;
+    }
     if (sv.created && TIME_AFTER(*rb->current_tick, last_autosave + 120 * HZ)) {
         last_autosave = *rb->current_tick;
         pet_save();
@@ -57,7 +67,7 @@ int wg_key(int timeout)
 
 static const char *const default_name[NSPECIES] = { "Rusty", "Bramble", "Hoot", "Clover", "Fern", "Nutmeg",
                                                     "Stripe", "Pip", "Honey", "Button" };
-static const char *const slot_name[N_SLOTS] = { "Outfit", "Neck", "Head", "Face", "Held" };
+static const char *const slot_name[N_SLOTS] = { "Outfit", "Neck", "Head", "Face", "Held", "Hang", "Floor" };
 static const char *const mark_name[4] = { "None", "Spots", "Stripes", "Patch" };
 static const char *const stage_name[] = { "Egg", "Baby", "Child", "Teen", "Adult" };
 static const int stage_size[] = { 40, 32, 44, 54, 64 };
@@ -117,13 +127,24 @@ int run_list(const char *title, struct li *it, int n, int top, int sel, int rowh
                 continue;
             }
             int x = 8;
+            bool lk = it[k].icon == LI_LOCK;
+            fb_data tc = lk ? col_grey : col_brown;
             if (it[k].icon >= 0) {
                 gfx_icon(it[k].icon, 7, y + (rowh - 16) / 2);
                 x = 26;
             }
-            gfx_text(x, ty, it[k].text, col_brown);
+            if (lk) {                             /* a small padlock */
+                int ly = y + (rowh - 9) / 2;
+                gfx_rect(9, ly, 5, 1, col_grey);
+                gfx_rect(8, ly + 1, 1, 3, col_grey);
+                gfx_rect(14, ly + 1, 1, 3, col_grey);
+                gfx_rrect(7, ly + 3, 9, 6, 1, col_orange);
+                gfx_rect(11, ly + 5, 1, 2, col_brown);
+                x = 20;
+            }
+            gfx_text(x, ty, it[k].text, tc);
             if (it[k].right[0])
-                gfx_text(WG_W - 8 - gfx_text_w(it[k].right), ty, it[k].right, col_brown);
+                gfx_text(WG_W - 8 - gfx_text_w(it[k].right), ty, it[k].right, tc);
         }
         if (first > 0)
             gfx_text(WG_W - 12, top + 2, "^", col_brown);
@@ -259,10 +280,10 @@ static bool screen_customise(struct look *l, int page)
                 else if (row == 3) l->mark = (l->mark + 4 + d) % 4;
                 else l->style ^= 1;
             } else {
-                unsigned mask = 0;
+                uint8_t mask[8] = { 0 };
                 for (int i = 0; i < N_ITEMS; i++)
                     if (items[i].starter)
-                        mask |= 1u << i;
+                        mask[i >> 3] |= 1 << (i & 7);
                 l->worn[row] = slot_cycle(l, row, d, mask);
             }
         }
@@ -458,6 +479,7 @@ static void draw_main_nu(int sel)
     int st = pet_stage();
     bool playing = music_playing(), dancing = playing && !sv.sleeping && st != ST_EGG;
     gfx_scene(sv.sleeping);
+    gfx_room(sv.look.worn[SL_HANG], sv.look.worn[SL_FLOOR]);
     gfx_panel(2, 2, WG_W - 4, 18, col_cream);
     gfx_text(8, 7, sv.name, col_brown);
     if (!playing)
@@ -522,24 +544,25 @@ static void anim_frames(int n, int face, int icon)
     }
 }
 
-static const char *const food_name[N_FOOD] = { "Berry", "Acorn cake", "Honey" };
-static const int food_icon[N_FOOD] = { IC_APPLE, IC_ACORN, IC_JAR };
-static const int food_price[N_FOOD] = { 0, 4, 8 };
-
 static void do_feed(void)
 {
     struct li it[N_FOOD];
+    int idx[N_FOOD], n = 0;
     for (int i = 0; i < N_FOOD; i++) {
-        rb->strlcpy(it[i].text, food_name[i], sizeof(it[i].text));
+        if (!food_open(i))
+            continue;
+        rb->strlcpy(it[n].text, foods[i].name, sizeof(it[n].text));
         if (i == FOOD_BERRY)
-            rb->strlcpy(it[i].right, "free", sizeof(it[i].right));
+            rb->strlcpy(it[n].right, "free", sizeof(it[n].right));
         else
-            rb->snprintf(it[i].right, sizeof(it[i].right), "x%d", sv.food[i]);
-        it[i].icon = food_icon[i];
+            rb->snprintf(it[n].right, sizeof(it[n].right), "x%d", sv.food[i]);
+        it[n].icon = foods[i].icon;
+        idx[n++] = i;
     }
-    int c = run_list("Feed", it, N_FOOD, 22, 0, 18, NULL, true);
+    int c = run_list("Feed", it, n, 22, 0, 18, NULL, true);
     if (c < 0)
         return;
+    c = idx[c];
     if (c != FOOD_BERRY && !sv.food[c]) {
         set_note("None left: try the shop");
         return;
@@ -550,10 +573,12 @@ static void do_feed(void)
     }
     if (c != FOOD_BERRY)
         sv.food[c]--;
-    anim_frames(10, FACE_EAT, food_icon[c]);
-    pet_add(N_HUNGER, c == FOOD_BERRY ? 250 : c == FOOD_CAKE ? 500 : 300);
-    if (c == FOOD_CAKE) pet_add(N_HAPPY, 50);
-    if (c == FOOD_HONEY) pet_add(N_HAPPY, 200);
+    anim_frames(10, FACE_EAT, foods[c].icon);
+    pet_add(N_HUNGER, foods[c].hunger);
+    if (foods[c].happy)
+        pet_add(N_HAPPY, foods[c].happy);
+    if (sv.feeds < 65535)
+        sv.feeds++;
     set_face(FACE_HAPPY, 2 * HZ);
     set_note("Yum!");
 }
@@ -571,7 +596,9 @@ static void do_play(void)
         coins = 25;
     if (score > (int)sv.best_score)
         sv.best_score = score;
-    sv.coins = sv.coins + coins > 999 ? 999 : sv.coins + coins;
+    wg_add_coins(coins);
+    if (sv.plays < 65535)
+        sv.plays++;
     pet_add(N_HAPPY, score * 20 > 500 ? 500 : score * 20);
     pet_add(N_ENERGY, -100);
     pet_add(N_CLEAN, -40);
@@ -610,6 +637,8 @@ static void do_wash(void)
     }
     pet_add(N_CLEAN, NEED_MAX);
     pet_add(N_HAPPY, 60);
+    if (sv.washes < 65535)
+        sv.washes++;
     set_face(FACE_HAPPY, 2 * HZ);
     set_note("Squeaky clean!");
 }
@@ -619,27 +648,27 @@ static void do_wash(void)
 static void wardrobe(void)
 {
     int row = 0;
-    const int nrows = N_SLOTS + 2;            /* look, the five slots, back */
+    const int nrows = N_SLOTS + 2;            /* look, the seven slots, back */
     unsigned dm = gfx_designs_present();
     for (;;) {
         char b[24];
         gfx_scene(false);
-        gfx_panel(2, 2, WG_W - 4, 16, col_orange);
-        gfx_text_c(WG_W / 2, 6, "Wardrobe", col_cream);
-        preview_pet(40, 21, 48, &sv.look, FACE_HAPPY);
-        gfx_panel(2, 76, WG_W - 4, nrows * 11 + 4, col_cream);
+        gfx_panel(2, 2, WG_W - 4, 14, col_orange);
+        gfx_text_c(WG_W / 2, 5, "Wardrobe", col_cream);
+        preview_pet(46, 19, 36, &sv.look, FACE_HAPPY);
+        gfx_panel(2, 62, WG_W - 4, nrows * 10 + 4, col_cream);
         for (int r = 0; r < nrows; r++) {
-            int y = 78 + r * 11, ty = y + 1;
+            int y = 64 + r * 10, ty = y + 1;
             if (r == row)
-                gfx_rrect(4, y, WG_W - 8, 10, 2, col_sel);
+                gfx_rrect(4, y, WG_W - 8, 9, 2, col_sel);
             if (r == nrows - 1) {
                 gfx_text(8, ty, "< Back", col_brown);
                 continue;
             }
             int w = r ? sv.look.worn[r - 1] : 0;
             gfx_text(8, ty, r ? slot_name[r - 1] : "Look", col_brown);
-            gfx_text(46, ty, "<", col_brown);
-            gfx_text(56, ty, r ? (w ? items[w - 1].name : "None") : design_label(sv.look.design, b, sizeof(b)), col_brown);
+            gfx_text(36, ty, "<", col_brown);
+            gfx_text(44, ty, r ? (w ? items[w - 1].name : "None") : design_label(sv.look.design, b, sizeof(b)), col_brown);
             gfx_text(WG_W - 12, ty, ">", col_brown);
         }
         gfx_update();
@@ -650,80 +679,287 @@ static void wardrobe(void)
             if (row == 0)
                 sv.look.design = design_cycle(sv.look.design, dm, k == K_RIGHT ? 1 : -1);
             else
-                sv.look.worn[row - 1] = slot_cycle(&sv.look, row - 1, k == K_RIGHT ? 1 : -1, sv.owned);
+                sv.look.worn[row - 1] = slot_cycle(&sv.look, row - 1, k == K_RIGHT ? 1 : -1, NULL);
         }
         if (k == K_BACK || (k == K_OK && row == nrows - 1))
             return;
     }
 }
 
-enum { SH_CAKE, SH_HONEY, SH_ITEM0 };
-#define SH_N (SH_ITEM0 + N_ITEMS)
+/* ---- toast for a new badge */
+
+static void toast_run(int a)
+{
+    char l3[32] = "", l4[32] = "";
+    int n = ach_unlocks(a);
+    if (n)
+        rb->snprintf(l3, sizeof(l3), n > 1 ? "New items in the shop!" : "New item in the shop!");
+    for (int i = 0; i < N_ITEMS; i++)
+        if (items[i].ach == a && items[i].price == 0) {
+            rb->snprintf(l4, sizeof(l4), "Free gift: %s", items[i].name);
+            break;
+        }
+    int lines = 3 + (l3[0] != 0) + (l4[0] != 0);
+    int h = 10 + lines * (font_h + 3) + 4, y = 52;
+    long end = *rb->current_tick + 4 * HZ;
+    for (int f = 0; !TIME_AFTER(*rb->current_tick, end); f++) {
+        gfx_panel(6, y, WG_W - 12, h, col_cream);
+        gfx_rrect(8, y + 2, WG_W - 16, font_h + 5, 3, col_orange);
+        gfx_text_c(WG_W / 2, y + 4, "Badge earned:", col_cream);
+        int ty = y + 12 + font_h;
+        gfx_icon(IC_STAR, 12, ty - 4 + (f & 1));
+        gfx_icon(IC_STAR, WG_W - 28, ty - 4 + !(f & 1));
+        gfx_text_c(WG_W / 2, ty, achs[a].name, col_orange);
+        ty += font_h + 3;
+        gfx_text_c(WG_W / 2, ty, achs[a].desc, col_brown);
+        if (l3[0]) {
+            ty += font_h + 3;
+            gfx_text_c(WG_W / 2, ty, l3, col_green);
+        }
+        if (l4[0]) {
+            ty += font_h + 3;
+            gfx_text_c(WG_W / 2, ty, l4, col_green);
+        }
+        gfx_update();
+        if (wg_key(HZ / 4) == K_OK && f > 4)
+            break;
+    }
+}
+
+void wg_toasts(void)
+{
+    int a;
+    while ((a = ach_poll()) >= 0)
+        toast_run(a);
+}
+
+/* ---- badge page */
+
+static int badge_sel;
+
+static void badge_extra(int sel)
+{
+    char b[32];
+    int cur = ach_value(sel), goal = achs[sel].goal, n = ach_unlocks(sel);
+    gfx_panel(2, 20, WG_W - 4, 50, col_cream);
+    gfx_icon(ach_has(sel) ? IC_STAR : IC_CUP, 6, 24);
+    gfx_text(26, 26, achs[sel].name, col_orange);
+    gfx_text(8, 38, achs[sel].desc, col_brown);
+    if (ach_has(sel))
+        rb->strlcpy(b, "Earned!", sizeof(b));
+    else
+        rb->snprintf(b, sizeof(b), "Progress: %d/%d", cur > goal ? goal : cur, goal);
+    gfx_text(8, 48, b, col_brown);
+    b[0] = 0;
+    for (int i = 0; i < N_ITEMS; i++)
+        if (items[i].ach == sel && items[i].price == 0) {
+            rb->snprintf(b, sizeof(b), "Gift: %s", items[i].name);
+            break;
+        }
+    if (!b[0] && n)
+        rb->snprintf(b, sizeof(b), n > 1 ? "Opens %d shop items" : "Opens a shop item", n);
+    gfx_text(8, 58, b, col_brown);
+}
+
+static void badges(void)
+{
+    static struct li it[N_ACH];
+    char title[24];
+    for (;;) {
+        for (int a = 0; a < N_ACH; a++) {
+            rb->strlcpy(it[a].text, achs[a].name, sizeof(it[a].text));
+            if (ach_has(a)) {
+                rb->strlcpy(it[a].right, "done", sizeof(it[a].right));
+                it[a].icon = -1;
+            } else {
+                int cur = ach_value(a);
+                rb->snprintf(it[a].right, sizeof(it[a].right), "%d/%d", cur > (int)achs[a].goal ? achs[a].goal : cur, achs[a].goal);
+                it[a].icon = LI_LOCK;
+            }
+        }
+        rb->snprintf(title, sizeof(title), "Badges %d/%d", ach_earned(), N_ACH);
+        badge_sel = run_list(title, it, N_ACH, 74, badge_sel, 12, badge_extra, true);
+        if (badge_sel < 0) {
+            badge_sel = 0;
+            return;
+        }
+    }
+}
+
+/* ---- shop: a list of categories, then the items of one */
+
+enum { C_FOOD, C_OUTFIT, C_HEAD, C_NECK, C_FACE, C_HELD, C_FLAGS, C_ROOM, N_CATS };
+static const char *const cat_name[N_CATS] = { "Food", "Outfits", "Head", "Neck", "Face", "Held", "Flags", "Room" };
+
+static int item_cat(int i)
+{
+    switch (items[i].slot) {
+    case SL_OUTFIT: return C_OUTFIT;
+    case SL_HEAD: return C_HEAD;
+    case SL_NECK: return C_NECK;
+    case SL_FACE: return C_FACE;
+    case SL_HELD: return i >= IT_FLAG0 ? C_FLAGS : C_HELD;
+    }
+    return C_ROOM;
+}
+
+/* entries of a category: item index, or -1 - food index */
+static int cat_entries(int cat, int *ent)
+{
+    int n = 0;
+    if (cat == C_FOOD) {
+        for (int f = 1; f < N_FOOD; f++)
+            ent[n++] = -1 - f;
+        return n;
+    }
+    for (int i = 0; i < N_ITEMS; i++)
+        if (item_cat(i) == cat)
+            ent[n++] = i;
+    return n;
+}
+
+static int shop_cat, shop_ent[24];
+
+static void coin_corner(void)
+{
+    char b[16];
+    rb->snprintf(b, sizeof(b), "%d", sv.coins);
+    int w = gfx_text_w(b);
+    gfx_icon(IC_COIN, WG_W - 10 - w - 16, 2);
+    gfx_text(WG_W - 8 - w, 6, b, col_cream);
+}
 
 static void shop_extra(int sel)
 {
     struct look l = sv.look;
-    if (sel >= SH_ITEM0)
-        l.worn[items[sel - SH_ITEM0].slot] = sel - SH_ITEM0 + 1;
-    preview_pet(40, 21, 48, &l, FACE_HAPPY);
-    char b[16];
-    rb->snprintf(b, sizeof(b), "%d", sv.coins);
-    gfx_icon(IC_COIN, 98, 3);
-    gfx_text(114 - (gfx_text_w(b) > 12 ? gfx_text_w(b) - 12 : 0), 6, b, col_cream);
+    int e = shop_ent[sel];
+    if (e >= 0)
+        l.worn[items[e].slot] = e + 1;
+    if (shop_cat == C_ROOM) {                      /* a little stage: the room item behind the pet */
+        gfx_room(l.worn[SL_HANG], l.worn[SL_FLOOR]);
+        gfx_rrect(WG_W / 2 - 30, 98, 60, 6, 2, gfx_rgb(0x5aa050));
+        gfx_pet(40, 52, 48, &l, FACE_HAPPY, false);
+    } else {
+        preview_pet(46, 19, 36, &l, FACE_HAPPY);
+        const char *msg = "";
+        char b[32];
+        if (e >= 0 && !item_open(e)) {
+            rb->snprintf(b, sizeof(b), "Locked: %s", achs[items[e].ach].desc);
+            msg = b;
+        } else if (e >= 0 && own_has(e)) {
+            msg = "Yours";
+        } else if (e >= 0) {
+            rb->snprintf(b, sizeof(b), "%d coins", items[e].price);
+            msg = b;
+        } else if (e < 0 && !food_open(-1 - e)) {
+            rb->snprintf(b, sizeof(b), "Locked: %s", achs[foods[-1 - e].ach].desc);
+            msg = b;
+        } else if (e < 0) {
+            rb->snprintf(b, sizeof(b), "%d coins, you have %d", foods[-1 - e].price, sv.food[-1 - e]);
+            msg = b;
+        }
+        gfx_panel(4, 57, WG_W - 8, 13, col_cream);
+        gfx_text_c(WG_W / 2, 60, msg, col_brown);
+    }
+    coin_corner();
 }
 
-static void shop(void)
+static void shop_items(int cat)
 {
-    static struct li it[SH_N];
-    static const char *const stage_short[] = { "", "Baby", "Child", "Teen", "Adult" };
+    static struct li it[24];
     int sel = 0;
+    shop_cat = cat;
+    int n = cat_entries(cat, shop_ent);
     for (;;) {
-        for (int i = 0; i < SH_N; i++) {
-            it[i].icon = -1;
-            if (i < SH_ITEM0) {
-                rb->snprintf(it[i].text, sizeof(it[i].text), "%s x%d", food_name[i + 1], sv.food[i + 1]);
-                rb->snprintf(it[i].right, sizeof(it[i].right), "%dc", food_price[i + 1]);
+        for (int k = 0; k < n; k++) {
+            int e = shop_ent[k];
+            it[k].icon = -1;
+            if (e < 0) {
+                int f = -1 - e;
+                rb->strlcpy(it[k].text, foods[f].name, sizeof(it[k].text));
+                if (food_open(f))
+                    rb->snprintf(it[k].right, sizeof(it[k].right), "%dc", foods[f].price);
+                else {
+                    rb->strlcpy(it[k].right, achs[foods[f].ach].shortc, sizeof(it[k].right));
+                    it[k].icon = LI_LOCK;
+                }
             } else {
-                int n = i - SH_ITEM0;
-                rb->strlcpy(it[i].text, items[n].name, sizeof(it[i].text));
-                if (sv.owned & (1 << n))
-                    rb->strlcpy(it[i].right, sv.look.worn[items[n].slot] == n + 1 ? "worn" : "owned", sizeof(it[i].right));
-                else if (items[n].unlock)
-                    rb->snprintf(it[i].right, sizeof(it[i].right), "@%s", stage_short[items[n].unlock]);
-                else
-                    rb->snprintf(it[i].right, sizeof(it[i].right), "%dc", items[n].price);
+                rb->strlcpy(it[k].text, items[e].name, sizeof(it[k].text));
+                if (own_has(e))
+                    rb->strlcpy(it[k].right, sv.look.worn[items[e].slot] == e + 1 ? "worn" : "owned", sizeof(it[k].right));
+                else if (item_open(e))
+                    rb->snprintf(it[k].right, sizeof(it[k].right), "%dc", items[e].price);
+                else {
+                    rb->strlcpy(it[k].right, achs[items[e].ach].shortc, sizeof(it[k].right));
+                    it[k].icon = LI_LOCK;
+                }
             }
         }
-        sel = run_list("Shop", it, SH_N, 74, sel, 12, shop_extra, true);
+        sel = run_list(cat_name[cat], it, n, cat == C_ROOM ? 110 : 74, sel, 12, shop_extra, true);
         if (sel < 0)
             return;
-        if (sel < SH_ITEM0) {
-            int f = sel + 1;
-            if (sv.coins < food_price[f]) {
+        int e = shop_ent[sel];
+        if (e < 0) {
+            int f = -1 - e;
+            if (!food_open(f)) {
+                wg_message("Locked:", achs[foods[f].ach].desc, 2 * HZ);
+            } else if (sv.coins < foods[f].price) {
                 wg_message("Not enough coins", "Play to earn more", 2 * HZ);
             } else {
-                sv.coins -= food_price[f];
+                sv.coins -= foods[f].price;
                 if (sv.food[f] < 99) sv.food[f]++;
+                if (sv.buys < 65535) sv.buys++;
                 wg_message("Bought!", NULL, HZ);
                 pet_save();
             }
             continue;
         }
-        int n = sel - SH_ITEM0, slot = items[n].slot;
-        if (sv.owned & (1 << n)) {
-            sv.look.worn[slot] = sv.look.worn[slot] == n + 1 ? 0 : n + 1;
-            wg_message(sv.look.worn[slot] ? "Now wearing it!" : "Taken off", NULL, HZ);
-        } else if (items[n].unlock) {
-            wg_message("It unlocks", "when it grows up", 2 * HZ);
-        } else if (sv.coins < items[n].price) {
+        int slot = items[e].slot;
+        if (own_has(e)) {
+            sv.look.worn[slot] = sv.look.worn[slot] == e + 1 ? 0 : e + 1;
+            wg_message(sv.look.worn[slot] ? (slot >= SL_HANG ? "Placed in the room" : "Now wearing it!") : "Taken off", NULL, HZ);
+            pet_save();
+        } else if (!item_open(e)) {
+            wg_message("Locked:", achs[items[e].ach].desc, 2 * HZ);
+        } else if (sv.coins < items[e].price) {
             wg_message("Not enough coins", "Play to earn more", 2 * HZ);
         } else {
-            sv.coins -= items[n].price;
-            sv.owned |= 1 << n;
-            sv.look.worn[slot] = n + 1;
-            wg_message("Bought! Wearing it", NULL, HZ);
+            sv.coins -= items[e].price;
+            own_set(e);
+            if (sv.buys < 65535) sv.buys++;
+            sv.look.worn[slot] = e + 1;
+            wg_message(slot >= SL_HANG ? "Bought! Placed it" : "Bought! Wearing it", NULL, HZ);
             pet_save();
         }
+    }
+}
+
+static void shop_cat_extra(int sel)
+{
+    (void)sel;
+    coin_corner();
+}
+
+static void shop(void)
+{
+    struct li it[N_CATS];
+    int sel = 0, ent[24];
+    for (;;) {
+        for (int c = 0; c < N_CATS; c++) {
+            int n = cat_entries(c, ent), have = 0;
+            for (int k = 0; k < n; k++)
+                have += ent[k] < 0 ? food_open(-1 - ent[k]) : own_has(ent[k]);
+            rb->strlcpy(it[c].text, cat_name[c], sizeof(it[c].text));
+            if (c == C_FOOD)
+                rb->snprintf(it[c].right, sizeof(it[c].right), "%d open", have);
+            else
+                rb->snprintf(it[c].right, sizeof(it[c].right), "%d/%d", have, n);
+            it[c].icon = -1;
+        }
+        sel = run_list("Shop", it, N_CATS, 22, sel, 14, shop_cat_extra, true);
+        if (sel < 0)
+            return;
+        shop_items(sel);
     }
 }
 
@@ -837,29 +1073,44 @@ static bool reset_pet(void)
     return true;
 }
 
-/* returns true when the player wants to switch off */
-static bool more_menu(void)
+/* 0 = back to the pet, 1 = switch off, 2 = USB got connected in Tools */
+static int more_menu(void)
 {
-    struct li it[7];
-    static const char *const txt[7] = { "Wardrobe", "Shop", "Arcade", "School hours", "About pet", "Reset pet", "Sleep / Off" };
-    static const int ic[7] = { IC_HEART, IC_BAG, IC_BALL, IC_MOON, IC_STAR, IC_ACORN, IC_MOON };
-    for (int i = 0; i < 7; i++) {
+    struct li it[9];
+    char bd[16];
+    static const char *const txt[9] = { "Wardrobe", "Shop", "Badges", "Arcade", "Tools", "School hours", "About pet",
+                                        "Reset pet", "Sleep / Off" };
+    static const int ic[9] = { IC_HEART, IC_BAG, IC_CUP, IC_BALL, IC_TOOL, IC_MOON, IC_STAR, IC_ACORN, IC_MOON };
+    for (int i = 0; i < 9; i++) {
         rb->strlcpy(it[i].text, txt[i], sizeof(it[i].text));
         it[i].right[0] = 0;
         it[i].icon = ic[i];
     }
     int sel = 0;
     for (;;) {
-        sel = run_list("More", it, 7, 22, sel, 18, NULL, true);
+        rb->snprintf(bd, sizeof(bd), "%d/%d", ach_earned(), N_ACH);
+        rb->strlcpy(it[2].right, bd, sizeof(it[2].right));
+        sel = run_list("More", it, 9, 22, sel, 18, NULL, true);
         switch (sel) {
         case 0: wardrobe(); pet_save(); break;
         case 1: shop(); break;
-        case 2: arcade_run(); break;
-        case 3: school_settings(); break;
-        case 4: info(); break;
-        case 5: if (reset_pet()) return false; break;
-        case 6: return true;
-        default: return false;
+        case 2: badges(); break;
+        case 3: arcade_run(); break;
+        case 4:
+            if (woodland_tools_menu() == 1) {
+                want_usb = true;
+                return 2;
+            }
+            break;
+        case 5: school_settings(); break;
+        case 6: info(); break;
+        case 7: if (reset_pet()) return 0; break;
+        case 8:
+            if (!woodland_tools_keep_awake()
+                || confirm("An alarm is set.", "Switch off anyway?", "It won't ring."))
+                return 1;
+            break;
+        default: return 0;
         }
     }
 }
@@ -892,10 +1143,11 @@ static void play_loop(void)
             }
             last_stage = st;
         }
-        int u = pet_unlocked();
-        if (u >= 0) {
+        int a = ach_poll();
+        if (a >= 0) {
             draw_main(sel);
-            wg_message("New wearable!", items[u].name, 3 * HZ);
+            toast_run(a);
+            wg_toasts();
         }
         draw_main(sel);
         int k = wg_key(sv.sleeping ? HZ : HZ / 8);
@@ -929,6 +1181,8 @@ static void play_loop(void)
                     set_note("Not sleepy yet");
                 } else {
                     sv.sleeping = 1;
+                    if (sv.sleeps < 65535)
+                        sv.sleeps++;
                     pet_save();
                 }
             } else {
@@ -959,15 +1213,18 @@ enum plugin_status plugin_start(const void *param)
     rb->srand(*rb->current_tick);
     last_autosave = *rb->current_tick;
     bool have = pet_load();
-    if (have) {
+    if (have)
         pet_catch_up();
-        pet_unlocked();
-    }
     title_screen(!have);
     if (!have)
         new_game();
     rb->button_clear_queue();
     play_loop();
+    if (want_usb) {                           /* Tools saw USB connect: let the core run it, then re-enter */
+        want_usb = false;
+        pet_save();
+        return PLUGIN_USB_CONNECTED;
+    }
     goodnight();
     return PLUGIN_OK;
 }

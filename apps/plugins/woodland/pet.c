@@ -9,25 +9,230 @@ struct wg_save sv;
 /* minutes of life at which each stage starts: baby, child, teen, adult */
 static const uint32_t stage_at[] = { 5, 12 * 60, 2 * 24 * 60, 5 * 24 * 60 };
 
-const struct item_def items[N_ITEMS] = {
-    /* slot      price unlock   starter */
-    { SL_OUTFIT, 30, 0,        1, "Tunic" },
-    { SL_OUTFIT, 40, 0,        1, "Overalls" },
-    { SL_NECK,   20, 0,        1, "Scarf" },
-    { SL_NECK,   25, ST_TEEN,  0, "Bandana" },
-    { SL_NECK,   15, 0,        0, "Bell" },
-    { SL_NECK,   20, ST_CHILD, 0, "Bow tie" },
-    { SL_HEAD,   20, 0,        1, "Flowers" },
-    { SL_HEAD,   30, 0,        1, "Acorn hat" },
-    { SL_HEAD,   15, 0,        0, "Bow" },
-    { SL_HEAD,   35, ST_ADULT, 0, "Beret" },
-    { SL_HEAD,   45, 0,        0, "Headphones" },
-    { SL_FACE,   30, 0,        1, "Glasses" },
-    { SL_FACE,   40, 0,        0, "Heart shades" },
-    { SL_HELD,   35, 0,        0, "Satchel" },
-    { SL_HELD,   45, 0,        0, "Leaf umbrella" },
-    { SL_HELD,   50, 0,        0, "Star wand" },
+/* order matches tools/gen_art.py (the first 16 are the original wearables, so old saves line up) */
+const struct item_def items[] = {
+    /* slot        price ach          starter */
+    { SL_OUTFIT,   30, A_NONE,       1, "Tunic" },
+    { SL_OUTFIT,   40, A_PLAY10,     0, "Overalls" },
+    { SL_NECK,     20, A_NONE,       1, "Scarf" },
+    { SL_NECK,      0, A_TEEN,       0, "Bandana" },
+    { SL_NECK,     15, A_FEED10,     0, "Bell" },
+    { SL_NECK,      0, A_CHILD,      0, "Bow tie" },
+    { SL_HEAD,     20, A_NONE,       1, "Flowers" },
+    { SL_HEAD,     30, A_NONE,       1, "Acorn hat" },
+    { SL_HEAD,     15, A_WASH10,     0, "Bow" },
+    { SL_HEAD,      0, A_ADULT,      0, "Beret" },
+    { SL_HEAD,     45, A_SONGS10,    0, "Headphones" },
+    { SL_FACE,     30, A_NONE,       1, "Glasses" },
+    { SL_FACE,     40, A_COINS200,   0, "Heart shades" },
+    { SL_HELD,     35, A_BUY5,       0, "Satchel" },
+    { SL_HELD,     45, A_CATCH20,    0, "Leaf umbrella" },
+    { SL_HELD,     50, A_STREAK7,    0, "Star wand" },
+    { SL_OUTFIT,   35, A_STREAK3,    0, "Jumper" },
+    { SL_OUTFIT,   40, A_CATCH50,    0, "Party dress" },
+    { SL_OUTFIT,   45, A_SLEEP10,    0, "Raincoat" },
+    { SL_NECK,     20, A_BURROW3,    0, "Leaf collar" },
+    { SL_HEAD,     60, A_COINS1000,  0, "Crown" },
+    { SL_HEAD,     30, A_FEED50,     0, "Bobble hat" },
+    { SL_HEAD,     40, A_LINES20,    0, "Mushroom hat" },
+    { SL_FACE,     30, A_SONGS50,    0, "Round shades" },
+    { SL_FACE,     45, A_TUMBLE300,  0, "Star shades" },
+    { SL_HELD,     20, A_DESIGN3,    0, "Balloon" },
+    { SL_HELD,     25, A_OWN12,      0, "Pennant" },
+    { SL_HANG,     25, A_HATCH,      0, "Bunting" },
+    { SL_HANG,     35, A_CHILD,      0, "Fairy lights" },
+    { SL_HANG,     40, A_SLEEP10,    0, "Star mobile" },
+    { SL_HANG,     30, A_STREAK3,    0, "Lantern" },
+    { SL_HANG,     45, A_SONGS10,    0, "Moon sign" },
+    { SL_FLOOR,    15, A_NONE,       0, "Rug" },
+    { SL_FLOOR,    25, A_FEED10,     0, "Mushroom stool" },
+    { SL_FLOOR,    20, A_WASH10,     0, "Potted plant" },
+    { SL_FLOOR,    35, A_PLAY10,     0, "Log bench" },
+    { SL_FLOOR,    40, A_BUY5,       0, "Tea table" },
+    /* pride flags: free and open from the start (names come from art.c) */
+#define FLAG(n) { SL_HELD, 0, A_NONE, 1, n }
+    FLAG("Rainbow Pride"), FLAG("Progress Pride"), FLAG("Transgender"), FLAG("Bisexual"),
+    FLAG("Lesbian"), FLAG("Pansexual"), FLAG("Non-binary"), FLAG("Asexual"),
+    FLAG("Aromantic"), FLAG("Genderfluid"), FLAG("Agender"), FLAG("Intersex"),
 };
+_Static_assert(sizeof(items) / sizeof(items[0]) == N_ITEMS, "items table out of step with art.c");
+
+const struct food_def foods[N_FOOD] = {
+    { "Berry",         0, A_NONE,    IC_APPLE, 250,   0 },
+    { "Acorn cake",    4, A_NONE,    IC_ACORN, 500,  50 },
+    { "Honey",         8, A_NONE,    IC_JAR,   300, 200 },
+    { "Berry tart",    6, A_FEED10,  IC_APPLE, 400, 100 },
+    { "Maple cookie",  5, A_PLAY10,  IC_ACORN, 250, 150 },
+    { "Mushroom stew",10, A_WASH10,  IC_MUSH,  700,   0 },
+    { "Rainbow cake", 15, A_FEED50,  IC_STAR,  600, 300 },
+};
+
+enum { K_STAGE, K_FEEDS, K_WASHES, K_SLEEPS, K_CATCH, K_PLAYS, K_COINS, K_BUYS, K_OWN, K_SONGS, K_STREAK,
+       K_BURROW, K_TUMBLE, K_LINES, K_DESIGNS };
+const struct ach_def achs[N_ACH] = {
+    { "Hatched",         "Hatch",      "Hatch your egg",       K_STAGE, ST_BABY },
+    { "Growing Up",      "Child",      "Reach child",          K_STAGE, ST_CHILD },
+    { "Teen Spirit",     "Teen",       "Reach teen",           K_STAGE, ST_TEEN },
+    { "All Grown Up",    "Adult",      "Reach adult",          K_STAGE, ST_ADULT },
+    { "Snack Time",      "Feed 10",    "Feed 10 times",        K_FEEDS, 10 },
+    { "Foodie",          "Feed 50",    "Feed 50 times",        K_FEEDS, 50 },
+    { "Squeaky Clean",   "Wash 10",    "Wash 10 times",        K_WASHES, 10 },
+    { "Sleepyhead",      "Sleep 10",   "Sleep 10 times",       K_SLEEPS, 10 },
+    { "Acorn Catcher",   "Acorns 20",  "Score 20 in Acorns",   K_CATCH, 20 },
+    { "Acorn Master",    "Acorns 50",  "Score 50 in Acorns",   K_CATCH, 50 },
+    { "Playmate",        "Play 10",    "Play 10 games",        K_PLAYS, 10 },
+    { "Pocket Money",    "Earn 200",  "Earn 200 coins",       K_COINS, 200 },
+    { "Tycoon",          "Earn 1000", "Earn 1000 coins",      K_COINS, 1000 },
+    { "Shopper",         "Buy 5",      "Buy 5 things",         K_BUYS, 5 },
+    { "Wardrobe Pro",    "Own 12",     "Own 12 items",         K_OWN, 12 },
+    { "Music Lover",     "Songs 10",   "Play 10 songs",        K_SONGS, 10 },
+    { "DJ",              "Songs 50",   "Play 50 songs",        K_SONGS, 50 },
+    { "Regular",         "Streak 3",   "3 day streak",         K_STREAK, 3 },
+    { "Devoted",         "Streak 7",   "7 day streak",         K_STREAK, 7 },
+    { "Burrow Explorer", "Burrow 3",   "Burrow level 3",       K_BURROW, 3 },
+    { "Tumble Star",     "Tumble 300", "Score 300 in Tumble",  K_TUMBLE, 300 },
+    { "Leaf Cleaner",    "Lines 20",   "Clear 20 leaf lines",  K_LINES, 20 },
+    { "Artist",          "Designs 3",  "Save 3 designs",       K_DESIGNS, 3 },
+};
+
+bool own_has(int i) { return i >= 0 && i < N_ITEMS && (sv.owned[i >> 3] & (1 << (i & 7))); }
+void own_set(int i) { if (i >= 0 && i < N_ITEMS) sv.owned[i >> 3] |= 1 << (i & 7); }
+
+/* owned wearables and room items (the always-free flags do not count) */
+int own_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < IT_FLAG0; i++)
+        n += own_has(i);
+    return n;
+}
+
+bool ach_has(int a) { return a >= 0 && a < N_ACH && (sv.ach & (1u << a)); }
+bool item_open(int i) { return own_has(i) || items[i].ach == A_NONE || ach_has(items[i].ach); }
+bool food_open(int f) { return foods[f].ach == A_NONE || ach_has(foods[f].ach); }
+
+void wg_add_coins(int n)
+{
+    if (n <= 0)
+        return;
+    sv.coins = sv.coins + n > 999 ? 999 : sv.coins + n;
+    sv.coins_total += n;
+}
+
+int ach_value(int a)
+{
+    switch (achs[a].kind) {
+    case K_STAGE: return pet_stage();
+    case K_FEEDS: return sv.feeds;
+    case K_WASHES: return sv.washes;
+    case K_SLEEPS: return sv.sleeps;
+    case K_CATCH: return sv.best_score > 9999 ? 9999 : (int)sv.best_score;
+    case K_PLAYS: return sv.plays;
+    case K_COINS: return sv.coins_total > 9999 ? 9999 : (int)sv.coins_total;
+    case K_BUYS: return sv.buys;
+    case K_OWN: return own_count();
+    case K_SONGS: return sv.songs;
+    case K_STREAK: return sv.best_streak;
+    case K_BURROW: return sv.burrow;
+    case K_TUMBLE: return sv.tumble;
+    case K_LINES: return sv.lines;
+    case K_DESIGNS: return sv.designs;
+    }
+    return 0;
+}
+
+int ach_earned(void)
+{
+    int n = 0;
+    for (int a = 0; a < N_ACH; a++)
+        n += ach_has(a);
+    return n;
+}
+
+int ach_unlocks(int a)
+{
+    int n = 0;
+    for (int i = 0; i < N_ITEMS; i++)
+        n += items[i].ach == a && items[i].price > 0;
+    for (int f = 0; f < N_FOOD; f++)
+        n += foods[f].ach == a;
+    return n;
+}
+
+/* the badge is earned: price-0 items it unlocks are given at once */
+static void ach_award(int a)
+{
+    sv.ach |= 1u << a;
+    for (int i = 0; i < N_ITEMS; i++)
+        if (items[i].ach == a && items[i].price == 0)
+            own_set(i);
+}
+
+static void grant_free(void)
+{
+    for (int i = 0; i < N_ITEMS; i++)
+        if (items[i].ach == A_NONE && items[i].price == 0)
+            own_set(i);
+}
+
+int ach_poll(void)
+{
+    if (!sv.created)
+        return -1;
+    for (int a = 0; a < N_ACH; a++)
+        if (!ach_has(a) && ach_value(a) >= (int)achs[a].goal) {
+            ach_award(a);
+            return a;
+        }
+    return -1;
+}
+
+void pet_count_designs(void)
+{
+    unsigned m = gfx_designs_present(), n = 0;
+    for (; m; m >>= 1)
+        n += m & 1;
+    if (n > sv.designs)
+        sv.designs = n;
+}
+
+void ach_sync(void)
+{
+    pet_count_designs();
+    grant_free();
+    for (int a = 0; a < N_ACH; a++)
+        if (!ach_has(a) && ach_value(a) >= (int)achs[a].goal)
+            ach_award(a);
+}
+
+/* what an arcade game reported in result.txt (unknown or missing keys are 0 / NULL) */
+void note_arcade(const char *game, int level, int score, int lines, int designs)
+{
+    if (sv.plays < 65535)
+        sv.plays++;
+    if (game && !rb->strcmp(game, "burrow") && level > sv.burrow)
+        sv.burrow = level > 99 ? 99 : level;
+    if (game && !rb->strcmp(game, "tumble") && score > sv.tumble)
+        sv.tumble = score > 9999 ? 9999 : score;
+    if (lines > 0)
+        sv.lines = sv.lines + lines > 9999 ? 9999 : sv.lines + lines;
+    if (designs > sv.designs)
+        sv.designs = designs > N_DESIGNS ? N_DESIGNS : designs;
+}
+
+/* a new calendar day in a row extends the streak (the RTC runs as local time) */
+static void streak_update(uint32_t wall)
+{
+    if (!sv.created || !wall)
+        return;
+    uint32_t day = wall / 86400;
+    if (day == sv.last_day || day < sv.last_day)
+        return;
+    sv.streak = (sv.last_day && day == sv.last_day + 1 && sv.streak < 255) ? sv.streak + 1 : 1;
+    if (sv.streak > sv.best_streak)
+        sv.best_streak = sv.streak;
+    sv.last_day = day;
+}
 
 uint32_t rtc_now(void)
 {
@@ -78,7 +283,7 @@ struct wg_save_v1 {
     uint16_t coins;
     uint8_t  species, variant, outfit, acc;
     uint8_t  owned_outfit, owned_acc;
-    uint8_t  food[N_FOOD];
+    uint8_t  food[3];
     uint8_t  created, sleeping, school_on, school_from, school_to, pad;
     char     name[NAME_LEN + 1];
     uint8_t  pad2[3];
@@ -114,21 +319,21 @@ static void migrate_v1(const struct wg_save_v1 *o)
     sv.look.eye = o->variant % N_EYES;
     for (int k = 1; k < 4; k++) {
         if (o->owned_outfit & (1 << k))
-            sv.owned |= 1 << outfit_item[k];
+            own_set(outfit_item[k]);
         if (o->owned_acc & (1 << k))
-            sv.owned |= 1 << acc_item[k];
+            own_set(acc_item[k]);
     }
     if (o->outfit && o->outfit < 4) {
         int it = outfit_item[o->outfit];
         sv.look.worn[items[it].slot] = it + 1;
-        sv.owned |= 1 << it;
+        own_set(it);
     }
     if (o->acc && o->acc < 4) {
         int it = acc_item[o->acc];
         sv.look.worn[items[it].slot] = it + 1;
-        sv.owned |= 1 << it;
+        own_set(it);
     }
-    for (int i = 0; i < N_FOOD; i++)
+    for (int i = 0; i < 3; i++)
         sv.food[i] = o->food[i];
     sv.created = o->created;
     sv.sleeping = o->sleeping;
@@ -138,10 +343,30 @@ static void migrate_v1(const struct wg_save_v1 *o)
     rb->strlcpy(sv.name, o->name, sizeof(sv.name));
 }
 
-/* version 2 file: same as now but a look without the custom design */
+/* version 2 file: a look without the custom design; version 3 adds it. Both have 3 foods,
+ * five wearable slots and a 16-bit owned map (the same item numbers as now). */
+struct look_v3 {
+    uint8_t species, variant, eye, mark, style;
+    uint8_t worn[5];
+    uint8_t design;                           /* not in v2 files */
+};
+struct wg_save_v3 {
+    uint32_t magic;
+    uint16_t version, size;
+    uint32_t last_time, age_min, best_score;
+    uint16_t need[N_COUNT];
+    uint16_t coins, owned;
+    struct look_v3 look;
+    uint8_t  food[3];
+    uint8_t  created, sleeping, school_on, school_from, school_to;
+    char     name[NAME_LEN + 1];
+    uint8_t  pad[2];
+    uint16_t crc;
+    uint16_t pad3;
+};
 struct look_v2 {
     uint8_t species, variant, eye, mark, style;
-    uint8_t worn[N_SLOTS];
+    uint8_t worn[5];
 };
 struct wg_save_v2 {
     uint32_t magic;
@@ -150,7 +375,7 @@ struct wg_save_v2 {
     uint16_t need[N_COUNT];
     uint16_t coins, owned;
     struct look_v2 look;
-    uint8_t  food[N_FOOD];
+    uint8_t  food[3];
     uint8_t  created, sleeping, school_on, school_from, school_to;
     char     name[NAME_LEN + 1];
     uint8_t  pad[2];
@@ -158,7 +383,7 @@ struct wg_save_v2 {
     uint16_t pad3;
 };
 
-static void migrate_v2(const struct wg_save_v2 *o)
+static void migrate_v3(const struct wg_save_v3 *o)
 {
     rb->memset(&sv, 0, sizeof(sv));
     sv.last_time = o->last_time;
@@ -167,15 +392,17 @@ static void migrate_v2(const struct wg_save_v2 *o)
     for (int i = 0; i < N_COUNT; i++)
         sv.need[i] = o->need[i];
     sv.coins = o->coins;
-    sv.owned = o->owned;
+    sv.owned[0] = o->owned & 0xff;
+    sv.owned[1] = o->owned >> 8;
     sv.look.species = o->look.species;
     sv.look.variant = o->look.variant;
     sv.look.eye = o->look.eye;
     sv.look.mark = o->look.mark;
     sv.look.style = o->look.style;
-    for (int i = 0; i < N_SLOTS; i++)
+    for (int i = 0; i < 5; i++)
         sv.look.worn[i] = o->look.worn[i];
-    for (int i = 0; i < N_FOOD; i++)
+    sv.look.design = o->look.design;
+    for (int i = 0; i < 3; i++)
         sv.food[i] = o->food[i];
     sv.created = o->created;
     sv.sleeping = o->sleeping;
@@ -185,43 +412,91 @@ static void migrate_v2(const struct wg_save_v2 *o)
     rb->strlcpy(sv.name, o->name, sizeof(sv.name));
 }
 
+static void migrate_v2(const struct wg_save_v2 *o)
+{
+    struct wg_save_v3 t;
+    rb->memset(&t, 0, sizeof(t));
+    t.last_time = o->last_time;
+    t.age_min = o->age_min;
+    t.best_score = o->best_score;
+    for (int i = 0; i < N_COUNT; i++)
+        t.need[i] = o->need[i];
+    t.coins = o->coins;
+    t.owned = o->owned;
+    rb->memcpy(&t.look, &o->look, sizeof(o->look));
+    for (int i = 0; i < 3; i++)
+        t.food[i] = o->food[i];
+    t.created = o->created;
+    t.sleeping = o->sleeping;
+    t.school_on = o->school_on;
+    t.school_from = o->school_from;
+    t.school_to = o->school_to;
+    rb->strlcpy(t.name, o->name, sizeof(t.name));
+    migrate_v3(&t);
+}
+
+/* after loading an older file: free items, and the badges its state already earns (no toasts) */
+static void migrated(void)
+{
+    for (int s = 0; s < N_WEAR_SLOTS; s++)
+        if (sv.look.worn[s])
+            own_set(sv.look.worn[s] - 1);
+    sv.coins_total = sv.coins;
+    ach_sync();
+}
+
 bool pet_load(void)
 {
-    static union { struct wg_save v3; struct wg_save_v2 v2; struct wg_save_v1 v1; } u;
+    static union { struct wg_save v4; struct wg_save_v3 v3; struct wg_save_v2 v2; struct wg_save_v1 v1; } u;
     int fd = rb->open(SAVE_PATH, O_RDONLY);
     if (fd < 0)
         return false;
     ssize_t n = rb->read(fd, &u, sizeof(u));
     rb->close(fd);
-    if (n < 12 || u.v3.magic != SAVE_MAGIC)
+    if (n < 12 || u.v4.magic != SAVE_MAGIC)
         return false;
-    if (u.v3.version == 1 && n == (ssize_t)sizeof(u.v1) && u.v1.size == sizeof(u.v1)) {
+    if (u.v4.version == 1 && n == (ssize_t)sizeof(u.v1) && u.v1.size == sizeof(u.v1)) {
         uint16_t c = u.v1.crc;
         u.v1.crc = 0;
         if (crc_bytes(&u.v1, sizeof(u.v1) - 4) != c)
             return false;
         migrate_v1(&u.v1);
+        migrated();
         return sv.created != 0;
     }
-    if (u.v3.version == 2 && n == (ssize_t)sizeof(u.v2) && u.v2.size == sizeof(u.v2)) {
+    if (u.v4.version == 2 && n == (ssize_t)sizeof(u.v2) && u.v2.size == sizeof(u.v2)) {
         uint16_t c = u.v2.crc;
         u.v2.crc = 0;
         if (crc_bytes(&u.v2, sizeof(u.v2) - 4) != c)
             return false;
         migrate_v2(&u.v2);
+        migrated();
         return sv.created != 0;
     }
-    if (u.v3.version != SAVE_VERSION || n != (ssize_t)sizeof(u.v3) || u.v3.size != sizeof(u.v3))
+    if (u.v4.version == 3 && n == (ssize_t)sizeof(u.v3) && u.v3.size == sizeof(u.v3)) {
+        uint16_t c = u.v3.crc;
+        u.v3.crc = 0;
+        if (crc_bytes(&u.v3, sizeof(u.v3) - 4) != c)
+            return false;
+        migrate_v3(&u.v3);
+        migrated();
+        return sv.created != 0;
+    }
+    if (u.v4.version != SAVE_VERSION || n != (ssize_t)sizeof(u.v4) || u.v4.size != sizeof(u.v4))
         return false;
-    uint16_t c = u.v3.crc;
-    u.v3.crc = 0;
-    if (crc_of(&u.v3) != c)
+    uint16_t c = u.v4.crc;
+    u.v4.crc = 0;
+    if (crc_of(&u.v4) != c)
         return false;
-    u.v3.crc = c;
-    sv = u.v3;
+    u.v4.crc = c;
+    sv = u.v4;
     if (sv.look.species >= NSPECIES || sv.look.variant >= N_PALETTES || sv.look.eye >= N_EYES
         || sv.look.design > N_DESIGNS)
         return false;
+    for (int s = 0; s < N_SLOTS; s++)
+        if (sv.look.worn[s] > N_ITEMS)
+            sv.look.worn[s] = 0;
+    grant_free();
     return sv.created != 0;
 }
 
@@ -231,7 +506,8 @@ void pet_new(const struct look *l, const char *name)
     sv.look = *l;
     for (int s = 0; s < N_SLOTS; s++)
         if (l->worn[s])
-            sv.owned |= 1 << (l->worn[s] - 1);
+            own_set(l->worn[s] - 1);
+    grant_free();
     for (int i = 0; i < N_COUNT; i++)
         sv.need[i] = 800;
     sv.coins = 10;
@@ -240,33 +516,24 @@ void pet_new(const struct look *l, const char *name)
     rb->strlcpy(sv.name, name, sizeof(sv.name));
     sv.created = 1;
     sv.last_time = rtc_now();
+    streak_update(sv.last_time);
 }
 
-/* next value of worn[slot] among "none" and the items in owned_mask */
-int slot_cycle(const struct look *l, int slot, int dir, unsigned owned_mask)
+/* next value of worn[slot] among "none" and the items allowed (default: the ones owned) */
+int slot_cycle(const struct look *l, int slot, int dir, const uint8_t *only_mask)
 {
     int cur = l->worn[slot];                      /* 0 or item + 1 */
     for (int step = 0; step <= N_ITEMS; step++) {
         cur = (cur + dir + N_ITEMS + 1) % (N_ITEMS + 1);
         if (cur == 0)
             return 0;
-        if (items[cur - 1].slot == slot && (owned_mask & (1u << (cur - 1))))
+        int i = cur - 1;
+        if (items[i].slot != slot)
+            continue;
+        if (only_mask ? (only_mask[i >> 3] & (1 << (i & 7))) : own_has(i))
             return cur;
     }
     return 0;
-}
-
-/* gives the pet any wearable its life stage unlocks; returns the first new one */
-int pet_unlocked(void)
-{
-    int st = pet_stage(), got = -1;
-    for (int i = 0; i < N_ITEMS; i++)
-        if (items[i].unlock && st >= items[i].unlock && !(sv.owned & (1 << i))) {
-            sv.owned |= 1 << i;
-            if (got < 0)
-                got = i;
-        }
-    return got;
 }
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -319,6 +586,7 @@ void pet_catch_up(void)
     uint32_t now = rtc_now();
     if (!sv.created || !now || !sv.last_time || now <= sv.last_time) {
         sv.last_time = now;                       /* clock invalid or went back: resume */
+        streak_update(now);
         return;
     }
     uint32_t mins = (now - sv.last_time) / 60;
@@ -329,6 +597,7 @@ void pet_catch_up(void)
     for (uint32_t i = 0; i < loop; i++)
         step_minute(now - (loop - i) * 60);
     sv.last_time = now;
+    streak_update(now);
 }
 
 /* in-session: one step per 60 s of ticks */
@@ -341,6 +610,7 @@ void pet_tick_session(void)
     while (TIME_AFTER(t, next)) {
         next += 60 * HZ;
         step_minute(rtc_now());
+        streak_update(rtc_now());
     }
 }
 

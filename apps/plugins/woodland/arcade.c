@@ -40,11 +40,14 @@ static bool write_pet_files(void)
     return true;
 }
 
-/* result.txt: "coins=N\nhappy=N\n"; returns the coins earned (0 if there is no file) */
+/* result.txt: lines "key=value". coins (0..500) and happy (0..30) as before; optional
+ * game=burrow|breaker|tumble|studio, level=N, score=N, lines=N, designs=N feed the badges.
+ * Unknown keys are ignored. Returns the coins earned (0 if there is no file). */
 static int read_result(void)
 {
-    char b[64];
-    int coins = 0, happy = 0;
+    char b[160], game[12];
+    int coins = 0, happy = 0, level = 0, score = 0, lines = 0, designs = 0;
+    game[0] = 0;
     int fd = rb->open(WG_DIR "/result.txt", O_RDONLY);
     if (fd < 0)
         return 0;
@@ -59,6 +62,20 @@ static int read_result(void)
             coins = rb->atoi(p + 6);
         else if (!rb->strncmp(p, "happy=", 6))
             happy = rb->atoi(p + 6);
+        else if (!rb->strncmp(p, "level=", 6))
+            level = rb->atoi(p + 6);
+        else if (!rb->strncmp(p, "score=", 6))
+            score = rb->atoi(p + 6);
+        else if (!rb->strncmp(p, "lines=", 6))
+            lines = rb->atoi(p + 6);
+        else if (!rb->strncmp(p, "designs=", 8))
+            designs = rb->atoi(p + 8);
+        else if (!rb->strncmp(p, "game=", 5)) {
+            int i = 0;
+            for (const char *q = p + 5; *q && *q != '\n' && *q != '\r' && i < (int)sizeof(game) - 1; q++)
+                game[i++] = *q;
+            game[i] = 0;
+        }
         while (*p && *p != '\n')
             p++;
         if (*p)
@@ -66,8 +83,9 @@ static int read_result(void)
     }
     coins = coins < 0 ? 0 : coins > 500 ? 500 : coins;
     happy = happy < 0 ? 0 : happy > 30 ? 30 : happy;
-    sv.coins = sv.coins + coins > 999 ? 999 : sv.coins + coins;
+    wg_add_coins(coins);
     pet_add(N_HAPPY, happy * 10);            /* happy is in points of the 0..100 bar */
+    note_arcade(game[0] ? game : NULL, level, score, lines, designs);
     return coins;
 }
 
@@ -89,11 +107,14 @@ static void launch(const char *path)
     gfx_design_changed();                     /* Pixel Studio may have changed the designs */
     rb->button_clear_queue();
     int coins = read_result();
+    pet_count_designs();
     pet_save();
+    woodland_tools_tick();
     if (coins > 0) {
         rb->snprintf(msg, sizeof(msg), "+%d coins", coins);
         wg_message(msg, "Well played!", 2 * HZ);
     }
+    wg_toasts();
 }
 
 void arcade_run(void)

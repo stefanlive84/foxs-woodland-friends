@@ -8,7 +8,7 @@
 #define SAVE_DIR   "/.rockbox/woodland"
 #define SAVE_PATH  SAVE_DIR "/save.dat"
 #define SAVE_MAGIC 0x574f4f44u /* "WOOD" */
-#define SAVE_VERSION 3         /* v1 and v2 saves are migrated on load */
+#define SAVE_VERSION 4         /* v1, v2 and v3 saves are migrated on load */
 
 /* the game is linked into the core: keep its global names out of the way */
 #define sv wg_sv
@@ -23,8 +23,16 @@
 
 enum { N_HUNGER, N_HAPPY, N_ENERGY, N_CLEAN, N_COUNT };
 enum { ST_EGG, ST_BABY, ST_CHILD, ST_TEEN, ST_ADULT };
-enum { FOOD_BERRY, FOOD_CAKE, FOOD_HONEY, N_FOOD };
-enum { SL_OUTFIT, SL_NECK, SL_HEAD, SL_FACE, SL_HELD, N_SLOTS };
+enum { FOOD_BERRY, FOOD_CAKE, FOOD_HONEY, FOOD_TART, FOOD_COOKIE, FOOD_STEW, FOOD_RAINBOW, N_FOOD };
+/* the first five slots are worn by the pet; hang and floor are room decorations */
+enum { SL_OUTFIT, SL_NECK, SL_HEAD, SL_FACE, SL_HELD, SL_HANG, SL_FLOOR, N_SLOTS };
+#define N_WEAR_SLOTS 5
+
+/* achievements: each one is a counter reaching a goal and may unlock shop items */
+enum { A_HATCH, A_CHILD, A_TEEN, A_ADULT, A_FEED10, A_FEED50, A_WASH10, A_SLEEP10, A_CATCH20, A_CATCH50,
+       A_PLAY10, A_COINS200, A_COINS1000, A_BUY5, A_OWN12, A_SONGS10, A_SONGS50, A_STREAK3, A_STREAK7,
+       A_BURROW3, A_TUMBLE300, A_LINES20, A_DESIGN3, N_ACH };
+#define A_NONE 255                 /* item or food open from the start */
 
 /* how a pet looks: everything the customise screen edits */
 struct look {
@@ -41,12 +49,16 @@ struct wg_save {
     uint32_t best_score;
     uint16_t need[N_COUNT];      /* 0..NEED_MAX, in tenths of a point */
     uint16_t coins;
-    uint16_t owned;              /* bit n = wearable n owned */
+    uint8_t  owned[8];           /* bit n = item n owned (wearables, room items, flags) */
     struct look look;
     uint8_t  food[N_FOOD];
     uint8_t  created, sleeping, school_on, school_from, school_to;
     char     name[NAME_LEN + 1];
-    uint8_t  pad[2];
+    uint32_t ach;                /* bit n = badge n earned */
+    uint32_t coins_total;        /* every coin ever earned */
+    uint32_t last_day;           /* RTC day number of the last visit (streaks) */
+    uint16_t feeds, washes, sleeps, plays, buys, songs, tumble, lines;
+    uint8_t  streak, best_streak, burrow, designs;
     uint16_t crc;
     uint16_t pad3;
 };
@@ -56,11 +68,25 @@ extern struct wg_save sv;
 struct item_def {
     uint8_t slot;
     uint8_t price;
-    uint8_t unlock;              /* stage that gives it for free (0 = shop only) */
+    uint8_t ach;                 /* badge that unlocks it, A_NONE = open from the start */
     uint8_t starter;             /* offered on the new-pet screen */
     const char *name;
 };
 extern const struct item_def items[N_ITEMS];
+
+struct food_def {
+    const char *name;
+    uint8_t price, ach, icon;
+    int16_t hunger, happy;
+};
+extern const struct food_def foods[N_FOOD];
+
+struct ach_def {
+    const char *name, *shortc, *desc;     /* badge name, short condition, full condition */
+    uint8_t kind;
+    uint16_t goal;
+};
+extern const struct ach_def achs[N_ACH];
 
 /* pet.c */
 bool pet_load(void);
@@ -73,8 +99,22 @@ int  pet_mood(void);                      /* FACE_* for the current needs */
 bool pet_school_now(void);
 uint32_t rtc_now(void);                   /* 0 if the clock is not valid */
 void pet_add(int need, int amount);
-int  pet_unlocked(void);                  /* item index just unlocked by growing up, or -1 */
-int  slot_cycle(const struct look *l, int slot, int dir, unsigned owned_mask);  /* new worn[] value */
+bool own_has(int item);
+void own_set(int item);
+int  own_count(void);
+bool item_open(int item);                 /* owned, or its badge is earned (can be bought) */
+bool food_open(int food);
+void wg_add_coins(int n);                 /* adds coins (cap 999) and counts them as earned */
+bool ach_has(int a);
+int  ach_value(int a);                    /* progress towards the goal */
+int  ach_earned(void);                    /* how many badges */
+int  ach_poll(void);                      /* a badge earned since the last call (rewards given), or -1 */
+void pet_count_designs(void);             /* Pixel Studio designs on the card -> Artist badge counter */
+void ach_sync(void);                      /* earn silently whatever the pet state already shows */
+int  ach_unlocks(int a);                  /* shop items and foods the badge opens */
+void note_arcade(const char *game, int level, int score, int lines, int designs);
+/* new worn[] value: next owned item of the slot, or none. only_mask: items allowed (NULL = owned) */
+int  slot_cycle(const struct look *l, int slot, int dir, const uint8_t *only_mask);
 
 /* gfx.c */
 #define WG_W LCD_WIDTH
@@ -89,6 +129,7 @@ void gfx_text_c(int cx, int y, const char *s, fb_data c);
 int  gfx_text_w(const char *s);
 void gfx_img(const struct wg_img *im, const fb_data *pal, int x, int y);
 void gfx_icon(int icon, int x, int y);
+void gfx_room(int hang, int floor);       /* room items (item index + 1, 0 = none) behind the pet */
 void gfx_logo(int x, int y);
 void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg);
 void gfx_swatch(int x, int y, int sp, int var);
@@ -108,15 +149,23 @@ enum { K_NONE, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_OK, K_BACK, K_MENU };
 int  wg_key(int timeout_ticks);           /* also runs ticks, autosave and system events */
 int  wg_held(void);                       /* bitmask of held direction keys */
 void wg_message(const char *l1, const char *l2, int ticks);
+void wg_toasts(void);                     /* show a toast for each newly earned badge */
 
 /* list helper shared with the music room */
+#define LI_LOCK (-2)
 struct li {
     char text[30];
-    char right[10];
-    int icon;                  /* -1 = none */
+    char right[16];
+    int icon;                  /* -1 = none, LI_LOCK = padlock and greyed row */
 };
 int  run_list(const char *title, struct li *it, int n, int top, int sel, int rowh,
               void (*extra)(int sel), bool left_is_back);
+
+/* Tools: implemented in apps/woodland_tools/ when it is linked in; tools_stub.c has
+ * weak do-nothing versions so the game always links. */
+int  woodland_tools_menu(void);           /* the Tools screen; returns 1 if USB got connected */
+void woodland_tools_tick(void);           /* about every 250 ms and after an arcade game */
+bool woodland_tools_keep_awake(void);     /* true while an alarm or timer needs the player unit on */
 
 /* arcade.c */
 void arcade_run(void);
@@ -128,5 +177,6 @@ int  minigame_run(void);                  /* returns score */
 void music_room(void);
 bool music_playing(void);
 void music_stop(void);
+void music_poll(void);                    /* counts songs played; call often */
 
 #endif
