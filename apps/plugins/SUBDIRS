@@ -141,6 +141,9 @@ terrario
 #if CONFIG_RTC /* its clock */
 gotchi
 #endif
+#if defined(YP3_SL6801) /* Fox's Woodland Friends: pet game, uses the RTC */
+woodland
+#endif
 ebt
 rumblo
 #if LCD_HEIGHT >= 160
