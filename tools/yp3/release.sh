@@ -124,7 +124,7 @@ cd "$B"
     --target="$PLAYER" --ram=$RAM --rbdir=/.rockbox --type=N >/dev/null
 SWITCH=$(echo "$PLAYER" | tr a-z A-Z)
 mk() {
-    make EXTRA_DEFINES=-D${SWITCH}_RECOVERY_WATCHDOG POKITTO_UPSTREAM="$CACHE/pokitto" "$@"
+    make EXTRA_DEFINES="-D${SWITCH}_RECOVERY_WATCHDOG ${RELEASE_DEFINES:-}" POKITTO_UPSTREAM="$CACHE/pokitto" "$@"
 }
 # Generated headers first: in a parallel build some apps/ objects can
 # compile before lang.h exists.

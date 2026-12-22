@@ -273,6 +273,12 @@ int show_logo_boot( void )
     ver_w = font_getstringsize(version, NULL, &font_h, FONT_SYSFIXED);
     lcd_clear_display();
     lcd_setfont(FONT_SYSFIXED);
+#ifdef WOODLAND_SHELL
+    (void)ver_w; (void)font_h;
+    lcd_bmp(&bm_rockboxlogo, 0, 0);    /* full-screen woodland splash */
+    lcd_update();
+    return 0;
+#endif
 #if defined(SANSA_CLIP) || defined(SANSA_CLIPV2) || defined(SANSA_CLIPPLUS)
     /* display the logo in the blue area of the screen (bottom 48 pixels) */
     if (ver_w > LCD_WIDTH)

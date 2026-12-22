@@ -1048,6 +1048,24 @@ static int root_menu_setup_screens(void)
 }
 
 
+#ifdef WOODLAND_SHELL
+/* The game is the whole UI: run it, run it again after USB (the USB screen
+ * ran inside the plugin's event handler), and power off when it exits. */
+static void woodland_shell(void)
+{
+    while (true)
+    {
+        int ret = plugin_load(WOODLAND_PLUGIN, NULL);
+        if (ret == PLUGIN_USB_CONNECTED)
+            continue;
+        if (ret == PLUGIN_ERROR)
+            splash(HZ*4, "Please check the memory card");
+        while (true)
+            default_event_handler(SYS_POWEROFF);
+    }
+}
+#endif
+
 void root_menu(void)
 {
     int previous_browser = global_status.last_browser;
@@ -1055,6 +1073,9 @@ void root_menu(void)
     int shortcut_origin = GO_TO_ROOT;
 
     push_current_activity(ACTIVITY_MAINMENU);
+#ifdef WOODLAND_SHELL
+    woodland_shell();   /* never returns */
+#endif
     next_screen = root_menu_setup_screens();
 #ifdef TAGCACHE_LOWMEM
     /* auto update in the foreground, before any resumed playback */

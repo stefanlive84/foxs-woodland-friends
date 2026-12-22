@@ -70,7 +70,13 @@
  * touch buttons; recorder/keyboard.c) */
 #define HAVE_KBD_COMPACT_LAYOUT
 /* Boot logo: this note under it, in red (apps/main.c) */
+/* Woodland pet build: boot straight into the game, no Rockbox branding.
+ * Build with EXTRA_DEFINES=-DWOODLAND_SHELL (tools/yp3/release.sh passes
+ * EXTRA_DEFINES through). */
+#ifndef WOODLAND_SHELL
 #define BOOT_LOGO_NOTE "Unofficial Build"
+#endif
+#define WOODLAND_PLUGIN "/.rockbox/rocks/games/woodland.rock"
 #define HAVE_LCD_COLOR
 #define LCD_DEPTH 16                /* RGB565, the GC9106's native format */
 #define LCD_PIXELFORMAT RGB565SWAPPED /* byte order the LCD FIFO sends (DMA) */
