@@ -1055,11 +1055,9 @@ static void woodland_shell(void)
 {
     while (true)
     {
-        int ret = plugin_load(WOODLAND_PLUGIN, NULL);
+        int ret = woodland_main();    /* part of the core: music keeps its codecs */
         if (ret == PLUGIN_USB_CONNECTED)
             continue;
-        if (ret == PLUGIN_ERROR)
-            splash(HZ*4, "Please check the memory card");
         while (true)
             default_event_handler(SYS_POWEROFF);
     }

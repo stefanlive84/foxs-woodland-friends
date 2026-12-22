@@ -926,6 +926,14 @@ static const struct plugin_api rockbox_api = {
 #endif
 };
 
+#ifdef WOODLAND_SHELL
+/* The pet game is part of the core and uses the plugin API table directly. */
+const struct plugin_api *plugin_get_api(void)
+{
+    return &rockbox_api;
+}
+#endif
+
 static int plugin_buffer_handle;
 #ifdef HAVE_DEVLOG
 static int plugin_running;            /* plugin_is_running() */

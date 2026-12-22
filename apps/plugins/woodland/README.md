@@ -1,4 +1,4 @@
-# Fox's Woodland Friends (woodland.rock)
+# Fox's Woodland Friends (linked into the YP3 firmware core)
 
 An original chibi virtual-pet game for the Smartlink SL6801 "YP3" (128x160, d-pad).
 It is meant to be the only thing the player sees: launch it at boot, and when it
@@ -47,7 +47,21 @@ species/colour; outfits and extras are separate layers with per-animal anchor po
 and converts `tools/assets/logo-128.png` for the title screen. Output: `art.c`, `art.h`.
 Regenerate: `python3 -I tools/gen_art.py` (needs Pillow for the logo).
 
-## Build (YP3)
+## Not a plugin any more
+On the YP3 plugins and codecs share one arena, so a running plugin stops music. With
+`-DWOODLAND_SHELL` the game is compiled into the core (apps/SOURCES lists these files,
+`woodland_main()` is called from root_menu.c, `plugin_get_api()` gives it the `rb->` table).
+Core-only build: `make -j6 EXTRA_DEFINES="-DYP3_RECOVERY_WATCHDOG -DWOODLAND_SHELL" $PWD/rockbox.elf`.
+
+## Arcade (More > Arcade) and custom looks
+Games in `/.rockbox/rocks/games/fwf/`: fwf_burrow, fwf_breaker, fwf_tumble, fwf_studio (.rock); only those
+present are listed. Before launch the pet is saved, music stops, and `/.rockbox/woodland/pet.raw`
+(32x32 RGB565 LE, 0xF81F clear) + `pet.txt` are written. Afterwards `result.txt`
+(`coins=N`, `happy=N`; coins 0..500, happy 0..30 points of the 0..100 bar) is applied and deleted.
+Pixel Studio designs `designs/d0.raw..d7.raw` (same format) appear as Look: My design 1..8 in
+customise and the wardrobe; a design replaces the body (no face overlay), wearables stay on top.
+
+## Build (old plugin form, host preview only)
     ln -sfn /home/steven/woodland-pet/src/rockbox-game /tmp/wg-src
     mkdir -p build-game && cd build-game
     /tmp/wg-src/tools/configure --no-ccache --target=yp3 --ram=1 --rbdir=/.rockbox --type=N \

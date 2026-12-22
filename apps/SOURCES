@@ -16,6 +16,15 @@ gesture.c
 #endif
 language.c
 main.c
+#ifdef WOODLAND_SHELL
+plugins/woodland/main.c
+plugins/woodland/pet.c
+plugins/woodland/gfx.c
+plugins/woodland/minigame.c
+plugins/woodland/music.c
+plugins/woodland/arcade.c
+plugins/woodland/art.c
+#endif
 #ifdef HAVE_SHARED_CODEC_PLUGIN_BUFFER
 module_arena.c
 #endif

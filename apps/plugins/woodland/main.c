@@ -170,18 +170,38 @@ static int screen_species(int sel)
     return run_list("Choose a friend", it, NSPECIES, 90, sel, 12, species_extra, false);
 }
 
+/* next design number (0 = the animal) among those that exist */
+static int design_cycle(int cur, unsigned mask, int d)
+{
+    for (int step = 0; step <= N_DESIGNS; step++) {
+        cur = (cur + d + N_DESIGNS + 1) % (N_DESIGNS + 1);
+        if (cur == 0 || (mask & (1u << (cur - 1))))
+            return cur;
+    }
+    return 0;
+}
+
+static const char *design_label(int n, char *b, size_t len)
+{
+    if (!n)
+        return "Animal";
+    rb->snprintf(b, len, "My design %d", n);
+    return b;
+}
+
 /* returns true for "Next", false for "Back" */
 static bool screen_customise(struct look *l, int page)
 {
     int row = 0;
-    const int nrows = page == 0 ? 6 : 7;
+    const int nrows = 7;                      /* page 0: look, colour, eyes, marks, style, next, back */
+    unsigned dm = gfx_designs_present();
     for (;;) {
         char b[24];
         gfx_scene(false);
         gfx_panel(2, 2, WG_W - 4, 16, col_orange);
         gfx_text_c(WG_W / 2, 6, page == 0 ? "Make it yours" : "Get dressed", col_cream);
         preview_pet(40, 21, 48, l, FACE_HAPPY);
-        int rh = page == 0 ? 13 : 11;
+        const int rh = 11;
         gfx_panel(2, 76, WG_W - 4, nrows * rh + 4, col_cream);
         for (int r = 0; r < nrows; r++) {
             int y = 78 + r * rh, ty = y + (rh - font_h) / 2;
@@ -191,21 +211,28 @@ static bool screen_customise(struct look *l, int page)
             if (r == nrows - 1) { gfx_text(8, ty, "< Back", col_brown); continue; }
             if (page == 0) {
                 if (r == 0) {
-                    gfx_text(6, ty, "Colour", col_brown);
-                    for (int k = 0; k < N_PALETTES; k++)
-                        gfx_swatch(48 + k * 10 - (k == l->variant ? 0 : 0), y + (k == l->variant ? -1 : 0) + 1, l->species, k);
-                    gfx_rect(48 + l->variant * 10, y + 11, 10, 1, col_orange);
+                    gfx_text(6, ty, "Look", col_brown);
+                    gfx_text(44, ty, "<", col_brown);
+                    gfx_text(54, ty, design_label(l->design, b, sizeof(b)), col_brown);
+                    gfx_text(WG_W - 12, ty, ">", col_brown);
                     continue;
                 }
-                gfx_text(6, ty, r == 1 ? "Eyes" : r == 2 ? "Marks" : wg_sp_style[l->species], col_brown);
                 if (r == 1) {
+                    gfx_text(6, ty, "Colour", col_brown);
+                    for (int k = 0; k < N_PALETTES; k++)
+                        gfx_swatch(42 + k * 10, y + (k == l->variant ? -1 : 0) + 1, l->species, k);
+                    gfx_rect(42 + l->variant * 10, y + 11, 10, 1, col_orange);
+                    continue;
+                }
+                gfx_text(6, ty, r == 2 ? "Eyes" : r == 3 ? "Marks" : wg_sp_style[l->species], col_brown);
+                if (r == 2) {
                     for (int k = 0; k < N_EYES; k++) {
                         gfx_rrect(48 + k * 15, y, 13, rh - 2, 2, k == l->eye ? col_brown : col_shadow);
                         gfx_rrect(49 + k * 15, y + 1, 11, rh - 4, 1, gfx_rgb(wg_eye[k]));
                     }
                     continue;
                 }
-                const char *s = r == 2 ? mark_name[l->mark] : wg_sp_style_name[l->species][l->style];
+                const char *s = r == 3 ? mark_name[l->mark] : wg_sp_style_name[l->species][l->style];
                 gfx_text(50, ty, "<", col_brown);
                 gfx_text(60, ty, s, col_brown);
                 gfx_text(WG_W - 12, ty, ">", col_brown);
@@ -226,9 +253,10 @@ static bool screen_customise(struct look *l, int page)
         if (k == K_BACK) return false;
         if (d && row < nrows - 2) {
             if (page == 0) {
-                if (row == 0) l->variant = (l->variant + N_PALETTES + d) % N_PALETTES;
-                else if (row == 1) l->eye = (l->eye + N_EYES + d) % N_EYES;
-                else if (row == 2) l->mark = (l->mark + 4 + d) % 4;
+                if (row == 0) l->design = design_cycle(l->design, dm, d);
+                else if (row == 1) l->variant = (l->variant + N_PALETTES + d) % N_PALETTES;
+                else if (row == 2) l->eye = (l->eye + N_EYES + d) % N_EYES;
+                else if (row == 3) l->mark = (l->mark + 4 + d) % 4;
                 else l->style ^= 1;
             } else {
                 unsigned mask = 0;
@@ -591,33 +619,40 @@ static void do_wash(void)
 static void wardrobe(void)
 {
     int row = 0;
+    const int nrows = N_SLOTS + 2;            /* look, the five slots, back */
+    unsigned dm = gfx_designs_present();
     for (;;) {
+        char b[24];
         gfx_scene(false);
         gfx_panel(2, 2, WG_W - 4, 16, col_orange);
         gfx_text_c(WG_W / 2, 6, "Wardrobe", col_cream);
         preview_pet(40, 21, 48, &sv.look, FACE_HAPPY);
-        gfx_panel(2, 76, WG_W - 4, N_SLOTS * 13 + 17, col_cream);
-        for (int r = 0; r <= N_SLOTS; r++) {
-            int y = 78 + r * 13, ty = y + 2;
+        gfx_panel(2, 76, WG_W - 4, nrows * 11 + 4, col_cream);
+        for (int r = 0; r < nrows; r++) {
+            int y = 78 + r * 11, ty = y + 1;
             if (r == row)
-                gfx_rrect(4, y, WG_W - 8, 12, 2, col_sel);
-            if (r == N_SLOTS) {
+                gfx_rrect(4, y, WG_W - 8, 10, 2, col_sel);
+            if (r == nrows - 1) {
                 gfx_text(8, ty, "< Back", col_brown);
                 continue;
             }
-            int w = sv.look.worn[r];
-            gfx_text(8, ty, slot_name[r], col_brown);
+            int w = r ? sv.look.worn[r - 1] : 0;
+            gfx_text(8, ty, r ? slot_name[r - 1] : "Look", col_brown);
             gfx_text(46, ty, "<", col_brown);
-            gfx_text(56, ty, w ? items[w - 1].name : "None", col_brown);
+            gfx_text(56, ty, r ? (w ? items[w - 1].name : "None") : design_label(sv.look.design, b, sizeof(b)), col_brown);
             gfx_text(WG_W - 12, ty, ">", col_brown);
         }
         gfx_update();
         int k = wg_key(HZ / 5);
-        if (k == K_UP) row = (row + N_SLOTS) % (N_SLOTS + 1);
-        if (k == K_DOWN) row = (row + 1) % (N_SLOTS + 1);
-        if ((k == K_LEFT || k == K_RIGHT) && row < N_SLOTS)
-            sv.look.worn[row] = slot_cycle(&sv.look, row, k == K_RIGHT ? 1 : -1, sv.owned);
-        if (k == K_BACK || (k == K_OK && row == N_SLOTS))
+        if (k == K_UP) row = (row + nrows - 1) % nrows;
+        if (k == K_DOWN) row = (row + 1) % nrows;
+        if ((k == K_LEFT || k == K_RIGHT) && row < nrows - 1) {
+            if (row == 0)
+                sv.look.design = design_cycle(sv.look.design, dm, k == K_RIGHT ? 1 : -1);
+            else
+                sv.look.worn[row - 1] = slot_cycle(&sv.look, row - 1, k == K_RIGHT ? 1 : -1, sv.owned);
+        }
+        if (k == K_BACK || (k == K_OK && row == nrows - 1))
             return;
     }
 }
@@ -805,24 +840,25 @@ static bool reset_pet(void)
 /* returns true when the player wants to switch off */
 static bool more_menu(void)
 {
-    struct li it[6];
-    static const char *const txt[6] = { "Wardrobe", "Shop", "School hours", "About pet", "Reset pet", "Sleep / Off" };
-    static const int ic[6] = { IC_HEART, IC_BAG, IC_MOON, IC_STAR, IC_ACORN, IC_MOON };
-    for (int i = 0; i < 6; i++) {
+    struct li it[7];
+    static const char *const txt[7] = { "Wardrobe", "Shop", "Arcade", "School hours", "About pet", "Reset pet", "Sleep / Off" };
+    static const int ic[7] = { IC_HEART, IC_BAG, IC_BALL, IC_MOON, IC_STAR, IC_ACORN, IC_MOON };
+    for (int i = 0; i < 7; i++) {
         rb->strlcpy(it[i].text, txt[i], sizeof(it[i].text));
         it[i].right[0] = 0;
         it[i].icon = ic[i];
     }
     int sel = 0;
     for (;;) {
-        sel = run_list("More", it, 6, 22, sel, 18, NULL, true);
+        sel = run_list("More", it, 7, 22, sel, 18, NULL, true);
         switch (sel) {
         case 0: wardrobe(); pet_save(); break;
         case 1: shop(); break;
-        case 2: school_settings(); break;
-        case 3: info(); break;
-        case 4: if (reset_pet()) return false; break;
-        case 5: return true;
+        case 2: arcade_run(); break;
+        case 3: school_settings(); break;
+        case 4: info(); break;
+        case 5: if (reset_pet()) return false; break;
+        case 6: return true;
         default: return false;
         }
     }
@@ -902,6 +938,19 @@ static void play_loop(void)
         }
     }
 }
+
+#ifdef WOODLAND_SHELL
+/* The game is linked into the firmware core (so the audio codecs keep the shared
+ * arena), not loaded as a plugin: it talks to the core through its API table. */
+const struct plugin_api *rb;
+enum plugin_status plugin_start(const void *param);
+
+int woodland_main(void)
+{
+    rb = plugin_get_api();
+    return plugin_start(NULL);
+}
+#endif
 
 enum plugin_status plugin_start(const void *param)
 {

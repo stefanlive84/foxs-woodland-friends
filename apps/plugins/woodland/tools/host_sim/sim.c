@@ -164,13 +164,25 @@ static int h_plins(struct playlist_info *p, const char *d, int pos, bool q, bool
 static int h_plshuf(int seed, int start) { (void)seed; (void)start; return start < 0 ? 0 : start; }
 static void h_plstart(int i, unsigned long a, unsigned long b) { (void)a; (void)b; pl_idx = i; au_state = 1; au_start = tick; }
 
+static bool h_fexists(const char *p) { char o[512]; path(p, o); return access(o, F_OK) == 0; }
+static int h_remove(const char *p) { char o[512]; path(p, o); return unlink(o); }
+/* a fake arcade game: earns 12 coins */
+int plugin_load(const char *p, const void *param)
+{
+    (void)param;
+    fprintf(stderr, "plugin_load %s\n", p);
+    int fd = h_open("/.rockbox/woodland/result.txt", O_WRONLY | O_CREAT | O_TRUNC);
+    if (fd >= 0) { const char *r = "coins=12\nhappy=10\n"; write(fd, r, strlen(r)); close(fd); }
+    return 0;
+}
+
 static const struct plugin_api api = {
     h_update, h_setvp, h_font, h_mode, h_size, h_fg, h_puts, scrs, h_get, h_status, h_clear, h_dflt, h_sleep,
     &tick, h_time, h_mktime, h_mkdir, h_open, (int (*)(int))close, (ssize_t (*)(int, void *, size_t))read,
     (ssize_t (*)(int, const void *, size_t))write, memset, memmove, h_strlcpy, h_strlcat, strchr, strrchr, strcmp, strcasecmp,
     strlen, h_snprintf, srand, rand, qsort, h_opendir, closedir, readdir, h_dinfo, &gset, &gstat, h_vmin, h_vmax, h_sset,
     h_astat, h_astop, h_apause, h_aresume, h_anext, h_aprev, h_acur, h_plcur, h_pltrack, h_plamount, h_plclear,
-    h_plcreate, h_ctxc, h_ctxr, h_plins, h_plshuf, h_plstart };
+    h_plcreate, h_ctxc, h_ctxr, h_plins, h_plshuf, h_plstart, h_fexists, h_remove, atoi, strncmp, memcpy };
 const struct plugin_api *rb = &api;
 
 int main(int argc, char **argv)

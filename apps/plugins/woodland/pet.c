@@ -138,17 +138,64 @@ static void migrate_v1(const struct wg_save_v1 *o)
     rb->strlcpy(sv.name, o->name, sizeof(sv.name));
 }
 
+/* version 2 file: same as now but a look without the custom design */
+struct look_v2 {
+    uint8_t species, variant, eye, mark, style;
+    uint8_t worn[N_SLOTS];
+};
+struct wg_save_v2 {
+    uint32_t magic;
+    uint16_t version, size;
+    uint32_t last_time, age_min, best_score;
+    uint16_t need[N_COUNT];
+    uint16_t coins, owned;
+    struct look_v2 look;
+    uint8_t  food[N_FOOD];
+    uint8_t  created, sleeping, school_on, school_from, school_to;
+    char     name[NAME_LEN + 1];
+    uint8_t  pad[2];
+    uint16_t crc;
+    uint16_t pad3;
+};
+
+static void migrate_v2(const struct wg_save_v2 *o)
+{
+    rb->memset(&sv, 0, sizeof(sv));
+    sv.last_time = o->last_time;
+    sv.age_min = o->age_min;
+    sv.best_score = o->best_score;
+    for (int i = 0; i < N_COUNT; i++)
+        sv.need[i] = o->need[i];
+    sv.coins = o->coins;
+    sv.owned = o->owned;
+    sv.look.species = o->look.species;
+    sv.look.variant = o->look.variant;
+    sv.look.eye = o->look.eye;
+    sv.look.mark = o->look.mark;
+    sv.look.style = o->look.style;
+    for (int i = 0; i < N_SLOTS; i++)
+        sv.look.worn[i] = o->look.worn[i];
+    for (int i = 0; i < N_FOOD; i++)
+        sv.food[i] = o->food[i];
+    sv.created = o->created;
+    sv.sleeping = o->sleeping;
+    sv.school_on = o->school_on;
+    sv.school_from = o->school_from;
+    sv.school_to = o->school_to;
+    rb->strlcpy(sv.name, o->name, sizeof(sv.name));
+}
+
 bool pet_load(void)
 {
-    static union { struct wg_save v2; struct wg_save_v1 v1; } u;
+    static union { struct wg_save v3; struct wg_save_v2 v2; struct wg_save_v1 v1; } u;
     int fd = rb->open(SAVE_PATH, O_RDONLY);
     if (fd < 0)
         return false;
     ssize_t n = rb->read(fd, &u, sizeof(u));
     rb->close(fd);
-    if (n < 12 || u.v2.magic != SAVE_MAGIC)
+    if (n < 12 || u.v3.magic != SAVE_MAGIC)
         return false;
-    if (u.v2.version == 1 && n == (ssize_t)sizeof(u.v1) && u.v1.size == sizeof(u.v1)) {
+    if (u.v3.version == 1 && n == (ssize_t)sizeof(u.v1) && u.v1.size == sizeof(u.v1)) {
         uint16_t c = u.v1.crc;
         u.v1.crc = 0;
         if (crc_bytes(&u.v1, sizeof(u.v1) - 4) != c)
@@ -156,15 +203,24 @@ bool pet_load(void)
         migrate_v1(&u.v1);
         return sv.created != 0;
     }
-    if (u.v2.version != SAVE_VERSION || n != (ssize_t)sizeof(u.v2) || u.v2.size != sizeof(u.v2))
+    if (u.v3.version == 2 && n == (ssize_t)sizeof(u.v2) && u.v2.size == sizeof(u.v2)) {
+        uint16_t c = u.v2.crc;
+        u.v2.crc = 0;
+        if (crc_bytes(&u.v2, sizeof(u.v2) - 4) != c)
+            return false;
+        migrate_v2(&u.v2);
+        return sv.created != 0;
+    }
+    if (u.v3.version != SAVE_VERSION || n != (ssize_t)sizeof(u.v3) || u.v3.size != sizeof(u.v3))
         return false;
-    uint16_t c = u.v2.crc;
-    u.v2.crc = 0;
-    if (crc_of(&u.v2) != c)
+    uint16_t c = u.v3.crc;
+    u.v3.crc = 0;
+    if (crc_of(&u.v3) != c)
         return false;
-    u.v2.crc = c;
-    sv = u.v2;
-    if (sv.look.species >= NSPECIES || sv.look.variant >= N_PALETTES || sv.look.eye >= N_EYES)
+    u.v3.crc = c;
+    sv = u.v3;
+    if (sv.look.species >= NSPECIES || sv.look.variant >= N_PALETTES || sv.look.eye >= N_EYES
+        || sv.look.design > N_DESIGNS)
         return false;
     return sv.created != 0;
 }

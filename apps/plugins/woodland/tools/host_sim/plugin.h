@@ -41,6 +41,10 @@ typedef uint16_t fb_data;
 #define AUDIO_STATUS_PLAY 1
 #define AUDIO_STATUS_PAUSE 2
 #define PLAYLIST_INSERT_LAST (-3)
+#define RGB565 565
+#define RGB565SWAPPED 5655
+#define LCD_PIXELFORMAT RGB565
+#define PLUGIN_USB_CONNECTED 99
 
 enum plugin_status { PLUGIN_OK = 0 };
 struct frame_buffer_t { fb_data *fb_ptr; long stride; };
@@ -115,7 +119,13 @@ struct plugin_api {
     int (*playlist_insert_directory)(struct playlist_info *, const char *, int, bool, bool, struct playlist_insert_context *);
     int (*playlist_shuffle)(int, int);
     void (*playlist_start)(int, unsigned long, unsigned long);
+    bool (*file_exists)(const char *);
+    int (*remove)(const char *);
+    int (*atoi)(const char *);
+    int (*strncmp)(const char *, const char *, size_t);
+    void *(*memcpy)(void *, const void *, size_t);
 };
+int plugin_load(const char *path, const void *param);
 extern const struct plugin_api *rb;
 enum plugin_status plugin_start(const void *param);
 #endif

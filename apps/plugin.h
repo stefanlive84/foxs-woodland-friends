@@ -1126,6 +1126,10 @@ extern unsigned char plugin_end_addr[];
 #endif
 
 int plugin_load(const char* plugin, const void* parameter);
+#ifdef WOODLAND_SHELL
+const struct plugin_api *plugin_get_api(void);
+int woodland_main(void);
+#endif
 #ifdef HAVE_DEVLOG
 /* the dev shell's play and playlist refuse while it does */
 bool plugin_holds_audio_buffer(void);

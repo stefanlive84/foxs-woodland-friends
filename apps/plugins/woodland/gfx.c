@@ -190,29 +190,94 @@ void gfx_swatch(int x, int y, int sp, int var)
     gfx_rect(x + 2, y + 6, 6, 2, gfx_rgb(wg_pal4[sp][var][1]));
 }
 
-void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg)
+/* ---- custom designs from Pixel Studio: 32x32 RGB565 little-endian, 0xF81F = clear ---- */
+static fb_data design_px[32 * 32];
+static int design_loaded = -1;             /* which design design_px holds, -1 none */
+
+void gfx_design_changed(void) { design_loaded = -1; }
+
+static bool design_path(int n, char *buf, size_t len)
+{
+    return rb->snprintf(buf, len, DESIGN_DIR "/d%d.raw", n - 1) > 0;
+}
+
+unsigned gfx_designs_present(void)
+{
+    char p[40];
+    unsigned m = 0;
+    for (int i = 1; i <= N_DESIGNS; i++)
+        if (design_path(i, p, sizeof(p)) && rb->file_exists(p))
+            m |= 1u << (i - 1);
+    return m;
+}
+
+static bool load_design(int n)
+{
+    uint8_t row[64];
+    char p[40];
+    if (design_loaded == n)
+        return true;
+    if (!design_path(n, p, sizeof(p)))
+        return false;
+    int fd = rb->open(p, O_RDONLY);
+    if (fd < 0)
+        return false;
+    for (int y = 0; y < 32; y++) {
+        if (rb->read(fd, row, sizeof(row)) != (ssize_t)sizeof(row)) {
+            rb->close(fd);
+            return false;
+        }
+        for (int x = 0; x < 32; x++) {
+            unsigned v = row[2 * x] | (row[2 * x + 1] << 8);
+            fb_data c = 0;
+            if (v != 0xF81F) {
+                int r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
+                c = LCD_RGBPACK((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2));
+                if (!c)
+                    c = LCD_RGBPACK(8, 8, 8);
+            }
+            design_px[y * 32 + x] = c;
+        }
+    }
+    rb->close(fd);
+    design_loaded = n;
+    return true;
+}
+
+/* compose the pet into pet32 (32x32, 0 = clear) */
+static void compose(const struct look *l, int face, bool egg)
 {
     fb_data pal[16];
     int sp = l->species;
+    bool custom = !egg && l->design && load_design(l->design);
     make_pal(pal, l);
     rb->memset(pet32, 0, sizeof(pet32));
     if (egg) {
         layer(&wg_egg, pal, 0, 0);
+        return;
+    }
+    if (custom) {
+        rb->memcpy(pet32, design_px, sizeof(pet32));      /* drawn by the player: no face overlay */
     } else {
         layer(&wg_body[sp][l->style & 1], pal, 0, 0);
         marks(l->mark, pal[2], pal[11]);
-        static const uint8_t order[N_SLOTS] = { SL_OUTFIT, SL_NECK, SL_FACE, SL_HEAD, SL_HELD };
-        for (int k = 0; k < N_SLOTS; k++) {
-            if (order[k] == SL_FACE) {
-                layer(&wg_face[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
-                if (wg_face_mouth[sp])
-                    layer(&wg_mouth[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
-            }
-            int w = l->worn[order[k]];
-            if (w)
-                layer(&wg_item[w - 1], item_pal, wg_item_at[sp][w - 1][0], wg_item_at[sp][w - 1][1]);
-        }
     }
+    static const uint8_t order[N_SLOTS] = { SL_OUTFIT, SL_NECK, SL_FACE, SL_HEAD, SL_HELD };
+    for (int k = 0; k < N_SLOTS; k++) {
+        if (order[k] == SL_FACE && !custom) {
+            layer(&wg_face[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
+            if (wg_face_mouth[sp])
+                layer(&wg_mouth[face], pal, wg_face_at[sp][0], wg_face_at[sp][1]);
+        }
+        int w = l->worn[order[k]];
+        if (w)
+            layer(&wg_item[w - 1], item_pal, wg_item_at[sp][w - 1][0], wg_item_at[sp][w - 1][1]);
+    }
+}
+
+void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg)
+{
+    compose(l, face, egg);
     for (int dy = 0; dy < size; dy++) {
         int Y = y + dy;
         if (Y < 0 || Y >= WG_H)
@@ -224,6 +289,25 @@ void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg)
             if (v && X >= 0 && X < WG_W)
                 fbp[Y * stride + X] = v;
         }
+    }
+}
+
+/* the composed pet for other games, one row at a time: 32 pixels RGB565
+ * little-endian (64 bytes), 0xF81F = clear. Call gfx_pet_raw_begin first. */
+void gfx_pet_raw_begin(const struct look *l) { compose(l, FACE_HAPPY, false); }
+
+void gfx_pet_raw_row(int y, uint8_t *out)
+{
+    for (int x = 0; x < 32; x++) {
+        unsigned v = 0xF81F;
+        if (pet32[y * 32 + x]) {
+            v = pet32[y * 32 + x];
+#if LCD_PIXELFORMAT == RGB565SWAPPED
+            v = ((v >> 8) | (v << 8)) & 0xffff;
+#endif
+        }
+        out[2 * x] = v & 255;
+        out[2 * x + 1] = v >> 8;
     }
 }
 

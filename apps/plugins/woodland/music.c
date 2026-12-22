@@ -4,7 +4,7 @@
 #include "woodland.h"
 
 #define MUSIC_ROOT "/Music"
-#define MAX_ENTS   80
+#define MAX_ENTS   64
 
 struct ment { char name[28]; bool dir; };
 

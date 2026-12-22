@@ -3,4 +3,5 @@ pet.c
 gfx.c
 minigame.c
 music.c
+arcade.c
 art.c

@@ -8,7 +8,15 @@
 #define SAVE_DIR   "/.rockbox/woodland"
 #define SAVE_PATH  SAVE_DIR "/save.dat"
 #define SAVE_MAGIC 0x574f4f44u /* "WOOD" */
-#define SAVE_VERSION 2         /* v1 saves are migrated on load */
+#define SAVE_VERSION 3         /* v1 and v2 saves are migrated on load */
+
+/* the game is linked into the core: keep its global names out of the way */
+#define sv wg_sv
+#define items wg_items
+#define font_h wg_font_h
+#define run_list wg_run_list
+#define DESIGN_DIR "/.rockbox/woodland/designs"
+#define N_DESIGNS 8
 
 #define NAME_LEN 8
 #define NEED_MAX 1000
@@ -22,6 +30,7 @@ enum { SL_OUTFIT, SL_NECK, SL_HEAD, SL_FACE, SL_HELD, N_SLOTS };
 struct look {
     uint8_t species, variant, eye, mark, style;
     uint8_t worn[N_SLOTS];       /* per slot: 0 = nothing, else item index + 1 */
+    uint8_t design;              /* 0 = the animal, 1..8 = Pixel Studio design dN-1.raw */
 };
 
 struct wg_save {
@@ -83,6 +92,10 @@ void gfx_icon(int icon, int x, int y);
 void gfx_logo(int x, int y);
 void gfx_pet(int x, int y, int size, const struct look *l, int face, bool egg);
 void gfx_swatch(int x, int y, int sp, int var);
+unsigned gfx_designs_present(void);       /* bit n = design n+1 exists */
+void gfx_design_changed(void);            /* forget the cached design (file may have changed) */
+void gfx_pet_raw_begin(const struct look *l);   /* then rows 0..31: 32 px RGB565 LE, 0xF81F = clear */
+void gfx_pet_raw_row(int y, uint8_t *out64);
 void gfx_scene(bool night);
 void gfx_bar(int x, int y, int w, int h, int val, int max, fb_data c);
 void gfx_update(void);
@@ -104,6 +117,9 @@ struct li {
 };
 int  run_list(const char *title, struct li *it, int n, int top, int sel, int rowh,
               void (*extra)(int sel), bool left_is_back);
+
+/* arcade.c */
+void arcade_run(void);
 
 /* minigame.c */
 int  minigame_run(void);                  /* returns score */
