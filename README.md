@@ -12,6 +12,8 @@ no other menus to get lost in.
 
 - **[Download the latest release](../../releases/latest)**: one zip for Windows, one
   archive for Linux.
+- **Android (early test):** [v0.5.2-android1](../../releases/tag/v0.5.2-android1), an `.apk` of the
+  same game for phones. No music yet. Source in [android-port](android-port/README.md).
 - **[How to install](#install)**: about 10 minutes, mostly waiting.
 - **[How to play](docs/foxs-woodland-friends/PLAYING.md)**
 - **[Going back to the original software](#going-back-to-the-original-software)**
